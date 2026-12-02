@@ -1,0 +1,66 @@
+@startuml sequence_cu4
+!include style.iuml
+hide footbox
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 160
+
+' CU4 : détecter un mouvement et émettre une alerte.
+' Flèche ouverte : message passé par une file ; flèche pleine : appel direct ;
+' pointillé : retour d'un appel.
+
+participant "Acquisition" as acq
+participant "Orchestrateur" as orch
+participant "Calcul" as calc
+participant "Détection\nd'événements" as det
+participant "Journal" as journal
+participant "Alertes" as alertes
+participant "Service de\nmessagerie" as service
+
+acq ->> orch : TrameImage
+orch ->> calc : TrameImage
+calc -> calc : calculer_masque
+
+alt 2a : plus de 40 % de l'image a changé
+  calc -> calc : reinitialiser
+  calc ->> journal : file_journal
+  calc ->> orch : ResultatDetection
+  orch -> det : reinitialiser
+  note over orch : modele_reinitialise vrai :\naucune alerte
+else changement sous 40 %
+  calc ->> orch : ResultatDetection
+  orch -> det : soumettre
+  det --> orch : DecisionEvenement
+
+  alt 3a : mouvement sur une seule image
+    note over orch, det : confirme faux : aucun événement
+  else événement confirmé sur N images
+
+    alt 5a : refroidissement en cours
+      orch ->> journal : file_journal
+      note over orch, journal : envoyer faux : journal technique seulement,\nsans image, sans ligne SQLite, sans envoi
+    else envoi (envoyer vrai)
+      orch -> journal : enregistrer
+      journal --> orch : identifiant, chemin
+      orch ->> alertes : Evenement
+      loop jusqu'à 3 essais (courriel)
+        alertes -> service : courriel
+      end
+      alertes ->> orch : ResultatEnvoi (courriel)
+      orch -> journal : enregistrer_envoi
+      opt SMS activé
+        loop jusqu'à 3 essais (SMS)
+          alertes -> service : SMS
+        end
+        alertes ->> orch : ResultatEnvoi (SMS)
+        orch -> journal : enregistrer_envoi
+      end
+
+      alt 5b : un canal échoue après 3 essais
+        note over orch : échec du canal affiché à l'écran
+      else envoi réussi
+        note over orch : succès affiché à l'écran
+      end
+    end
+  end
+end
+@enduml

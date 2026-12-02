@@ -1,0 +1,89 @@
+@startuml composants
+!include style.iuml
+skinparam ranksep 45
+skinparam nodesep 60
+
+' Vue des composants : les huit composants regroupés par processus.
+' Rond : interface fournie ; demi-cercle : interface requise.
+' Flèche pleine : message passé par une file ; le symbole de file porte
+' son nom et les messages qui y circulent.
+' Flèche pointillée : appel direct dans le fil Tkinter (nom de l'opération).
+
+frame "Processus principal" as principal {
+  component "Acquisition" as acq {
+    component "SourceImagesHTTP" as sihttp
+    component "SourceImagesFichiers" as sifich
+    interface "SourceImages" as si
+    component "FilAcquisition" as fil
+  }
+  component "Alertes" as alertes {
+    component "NotificateurCourriel" as ncourriel
+    component "NotificateurSMS" as nsms
+    interface "Notificateur" as notif
+    component "ServiceAlertes" as service
+  }
+  queue "file_trames\nTrameImage\nEtatAcquisition" as qtrames
+  queue "file_alertes\nEvenement" as qalertes
+  queue "file_retours\nResultatEnvoi" as qretours
+  component "Interface graphique" as gui
+  ' Espaces autour du nom : boîte plus large, donc points d'attache des
+  ' flèches plus espacés et étiquettes sans chevauchement.
+  component "                 Orchestrateur                 " as orch
+  component "Configuration" as conf
+  component "Détection d'événements" as det
+  component "Journal" as journal
+}
+
+' Files entre les deux processus (multiprocessing.Queue)
+queue "file_journal" as qjournal
+queue "file_resultats\nResultatDetection\nAccuseArret" as qresultats
+queue "file_calcul\nTrameImage\nMiseAJourConfig\nCommandeArret" as qcalcul
+
+frame "Processus CALCUL" as procCalcul {
+  component "Calcul" as calcul {
+    component "AnalyseurImages" as analyseur
+    interface "MoteurCalcul" as mc
+    component "MoteurCalculGPU" as mgpu
+    component "MoteurCalculCPU" as mcpu
+  }
+}
+
+' Interfaces fournies (rond) et requises (demi-cercle)
+' Même schéma pour les trois interfaces : un fournisseur à gauche du rond,
+' l'autre au-dessus, le demandeur à droite du demi-cercle.
+fil -left-( si
+si -left- sifich
+si -up- sihttp
+service -left-( notif
+notif -left- nsms
+notif -up- ncourriel
+analyseur -left-( mc
+mc -left- mgpu
+mc -up- mcpu
+
+' Messages passés par les files
+fil -down-> qtrames
+qtrames -down-> orch
+orch -up-> qalertes
+qalertes -up-> service
+service -down-> qretours
+qretours -down-> orch
+orch -down-> qcalcul
+qcalcul -down-> analyseur
+analyseur -up-> qresultats
+qresultats -up-> orch
+analyseur -up-> qjournal
+qjournal -up-> journal
+
+' Appels directs dans le fil Tkinter (opération principale)
+' Espaces après « demarrer » : l'étiquette se place à gauche du trait vertical au lieu d'être coupée par lui.
+gui .down.> orch : "demarrer                "
+orch .down.> conf : charger_configuration
+orch .down.> det : soumettre
+orch .down.> journal : enregistrer
+
+' Disposition : les files entre processus restent au-dessus du processus CALCUL
+qcalcul -[hidden]down- mcpu
+qresultats -[hidden]down- mcpu
+qjournal -[hidden]down- mcpu
+@enduml

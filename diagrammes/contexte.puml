@@ -1,0 +1,44 @@
+@startuml contexte
+!include <C4/C4_Context>
+!include style.iuml
+
+' Teintes sobres (noir et gris) à la place des couleurs C4 par défaut
+UpdateElementStyle("person", $bgColor="#FFFFFF", $fontColor="#000000", $borderColor="#404040")
+UpdateElementStyle("system", $bgColor="#D9D9D9", $fontColor="#000000", $borderColor="#404040")
+UpdateElementStyle("external_system", $bgColor="#FFFFFF", $fontColor="#000000", $borderColor="#404040")
+UpdateRelStyle($textColor="#000000", $lineColor="#404040")
+HIDE_STEREOTYPE()
+' Plus d'espace horizontal pour loger les étiquettes des relations
+skinparam nodesep 110
+
+' Grille visée : sources d'images à gauche, système au centre,
+' services de messagerie et destinataire à droite, pilote OpenCL en bas.
+Person(operateur, "Opérateur", "Démarre et arrête la surveillance, règle la configuration")
+System(systeme, "Système de vidéosurveillance", "Application Python sur un poste Windows")
+System_Ext(opencl, "Pilote OpenCL du GPU", "GPU intégré Intel Iris Xe")
+
+System_Ext(camera_labo, "Caméra IP du labo", "Hikvision, réseau local du labo, instantané HTTP protégé")
+System_Ext(camera_axis, "Caméra Axis (secondaire)", "Caméra publique, instantané HTTP JPEG")
+SystemDb_Ext(sequence, "Séquence d'images enregistrées", "Fichiers relus en secours")
+
+System_Ext(gmail, "Serveur SMTP de Gmail", "Courriel avec l'image annotée jointe")
+Person(destinataire, "Destinataire de l'alerte", "Reçoit le courriel et le SMS")
+System_Ext(twilio, "API de Twilio", "SMS facultatif, sans image")
+
+Rel_D(operateur, systeme, "Commande et configure")
+Rel_L(systeme, camera_axis, "Lit l'instantané", "HTTP")
+Rel_U(systeme, camera_labo, "Lit l'instantané", "HTTP")
+Rel_D(systeme, sequence, "Lit les images")
+Rel_U(systeme, gmail, "Envoie le courriel", "SMTP, TLS (port 465) ou STARTTLS (port 587)")
+Rel_D(systeme, twilio, "Envoie le SMS", "HTTPS")
+Rel_D(systeme, opencl, "Calcul par pixel", "OpenCL")
+Rel_D(gmail, destinataire, "Courriel")
+Rel_U(twilio, destinataire, "SMS")
+
+Lay_R(camera_labo, operateur)
+Lay_R(operateur, gmail)
+Lay_R(camera_axis, systeme)
+Lay_R(systeme, destinataire)
+Lay_R(sequence, opencl)
+Lay_R(opencl, twilio)
+@enduml

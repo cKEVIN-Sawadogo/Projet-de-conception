@@ -1,0 +1,77 @@
+@startuml deploiement
+!include style.iuml
+skinparam ranksep 40
+skinparam nodesep 35
+
+' Vue de déploiement : deux processus sur le poste Windows, leurs fils,
+' les files qui les relient, le GPU, les fichiers, puis les nœuds externes.
+' Flèche pleine : message passé par une file, ou protocole vers un nœud ;
+' trait pointillé : lecture ou écriture de fichiers.
+
+node "Caméra IP du labo\n<size:10>Hikvision, 192.168.1.64</size>" <<réseau local du labo>> as cam
+
+node "Poste Windows" as poste {
+  node "Processus principal" <<processus>> as pp {
+    rectangle "Fil d'acquisition\n<size:10>Acquisition</size>" <<fil>> as filacq
+    queue "file_trames" as qtrames
+    rectangle "Fil Tkinter\n<size:10>Interface graphique, Orchestrateur,</size>\n<size:10>Détection d'événements, Configuration, Journal</size>" <<fil>> as filtk
+    queue "file_alertes" as qalertes
+    queue "file_retours" as qretours
+    rectangle "Fil d'alertes\n<size:10>Alertes</size>" <<fil>> as filal
+    rectangle "QueueListener\n<size:10>Journal (journal technique)</size>" <<fil>> as ql
+  }
+
+  queue "file_calcul" as qcalcul
+  queue "file_resultats" as qresultats
+  queue "file_journal" as qjournal
+
+  ' Le processus CALCUL ne contient qu'un composant : un seul nœud suffit.
+  node "Processus CALCUL\n<size:10>Calcul, contexte OpenCL</size>" <<processus>> as calc
+  node "GPU Intel Iris Xe" <<périphérique>> as gpu
+
+  rectangle "Fichiers locaux" as fichiers {
+    artifact "config.toml" as cfg
+    artifact ".env" as env
+    database "base SQLite" as db
+    folder "alertes/" as dossier
+  }
+  artifact "journal technique" as jt
+}
+
+node "Serveur SMTP de Gmail\n<size:10>TLS (port 465) ou STARTTLS (port 587)</size>" as gmail
+node "API de Twilio" as twilio
+
+' Dans le processus principal (queue.Queue)
+filacq -up-> cam : HTTP
+filacq -down-> qtrames
+qtrames -down-> filtk
+filtk -down-> qalertes
+qalertes -down-> filal
+filal -up-> qretours
+qretours -up-> filtk
+
+' Entre les processus (multiprocessing.Queue)
+filtk -down-> qcalcul
+qcalcul -down-> calc
+calc -up-> qresultats
+qresultats -up-> filtk
+calc -up-> qjournal
+qjournal -up-> ql
+
+' Matériel et réseau
+calc -down-> gpu : OpenCL
+filal -down-> gmail : SMTP
+filal -down-> twilio : HTTPS
+
+' Fichiers : le fil Tkinter lit et écrit config.toml, .env, la base et alertes/ ;
+' le QueueListener écrit le journal technique.
+filtk .right. fichiers
+jt .left. ql
+cfg -[hidden]down- env
+env -[hidden]down- db
+db -[hidden]down- dossier
+
+' Disposition : le processus CALCUL sous le processus principal
+filal -[hidden]down- qresultats
+twilio -[hidden]down- gmail
+@enduml

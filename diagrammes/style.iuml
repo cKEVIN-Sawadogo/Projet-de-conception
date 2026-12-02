@@ -1,0 +1,68 @@
+' Style commun des diagrammes du projet de conception (6GEI311)
+' Lignes orthogonales, une seule police, noir et gris, rendu à 200 ppp.
+skinparam linetype ortho
+skinparam dpi 200
+skinparam shadowing false
+skinparam roundCorner 0
+skinparam backgroundColor #FFFFFF
+' Liberation Sans a les mêmes métriques qu'Arial ; sous Windows, Java la remplace par Arial.
+skinparam defaultFontName Liberation Sans
+skinparam defaultFontSize 11
+skinparam defaultFontColor #000000
+skinparam arrowColor #404040
+skinparam arrowFontName Liberation Sans
+skinparam arrowFontSize 10
+skinparam arrowFontColor #000000
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 50
+
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #404040
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #404040
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #404040
+}
+skinparam frame {
+  BackgroundColor #FFFFFF
+  BorderColor #404040
+}
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #404040
+}
+skinparam artifact {
+  BackgroundColor #F2F2F2
+  BorderColor #404040
+}
+skinparam folder {
+  BackgroundColor #F2F2F2
+  BorderColor #404040
+}
+skinparam database {
+  BackgroundColor #F2F2F2
+  BorderColor #404040
+}
+skinparam queue {
+  BackgroundColor #F2F2F2
+  BorderColor #404040
+}
+skinparam note {
+  BackgroundColor #F2F2F2
+  BorderColor #808080
+}
+skinparam sequence {
+  ParticipantBackgroundColor #FFFFFF
+  ParticipantBorderColor #404040
+  LifeLineBorderColor #808080
+  GroupBorderColor #404040
+  GroupBackgroundColor #E6E6E6
+  GroupHeaderFontStyle bold
+}

@@ -1,0 +1,21 @@
+# Secrets et configuration locale
+.env
+config.toml
+
+# Environnement virtuel et caches Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Données produites à l'exécution
+alertes/
+logs/
+*.sqlite3
+sequences/
+
+# Fichiers temporaires de Word
+~$*

@@ -1,0 +1,18 @@
+[project]
+name = "videosurveillance"
+version = "0.0.1"
+description = "Système de vidéosurveillance, projet de conception 6GEI311 (UQAC, automne 2026)"
+requires-python = ">=3.13,<3.14"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: test qui exige un périphérique OpenCL (sauté sinon)",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]

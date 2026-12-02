@@ -1,0 +1,9 @@
+# Dépendances d'exécution (Python 3.13, Windows 64 bits). Versions vérifiées sur PyPI le 2026-12-02.
+numpy==2.5.5
+scipy==1.18.1
+pillow==13.0.0
+pyopencl==2026.1.5
+requests==2.34.2
+twilio==9.13.1
+tomli-w==1.2.0
+python-dotenv==1.2.4

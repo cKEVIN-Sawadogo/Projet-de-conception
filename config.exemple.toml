@@ -1,0 +1,26 @@
+# Configuration du système de vidéosurveillance (copiée en config.toml par setup.bat).
+# Aucun secret ici : les identifiants vont dans .env.
+
+[camera]
+source = "http"                    # "http" (caméra) ou "fichiers" (séquence enregistrée)
+dossier_sequence = "sequences/demo"
+adresse_camera = "http://192.168.1.64/Streaming/channels/1/picture"
+nom_camera = "Camera du laboratoire"
+cadence = 1.0                      # images par seconde, de 0,6 à 2 (EF-02)
+
+[detection]
+mode = "gaussienne"                # "gaussienne" ou "simple"
+seuil_fixe = 25                    # mode simple
+aire_minimale = 500                # pixels à 640 x 480
+zones_exclues = []                 # [[x, y, largeur, hauteur], ...]
+resolution_traitement = [320, 240]
+tau_s = 20.0
+n_images = 2                       # de 1 à 5 (EF-06)
+preference_moteur = "gpu"          # "gpu" ou "cpu"
+
+[alertes]
+destinataires_courriel = []
+destinataires_sms = []
+sms_actif = false
+refroidissement_s = 60.0           # EF-11
+conservation_jours = 7             # ENF-S3

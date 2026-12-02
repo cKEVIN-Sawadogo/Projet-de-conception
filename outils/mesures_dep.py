@@ -31,9 +31,14 @@ from pathlib import Path
 import requests
 from dotenv import dotenv_values
 from PIL import Image
-from requests.auth import AuthBase, HTTPBasicAuth, HTTPDigestAuth
+from requests.auth import AuthBase
 
-from videosurveillance.acquisition import DELAI_CONNEXION_S, DELAI_LECTURE_S
+from videosurveillance.acquisition import (
+    DELAI_CONNEXION_S,
+    DELAI_LECTURE_S,
+    choisir_auth,
+    schemas_authentification,
+)
 
 RACINE = Path(__file__).resolve().parent.parent
 CHEMIN_INFO_APPAREIL = "/ISAPI/System/deviceInfo"
@@ -46,26 +51,6 @@ class ErreurMesure(Exception):
 
 
 # Fonctions pures (testées sans caméra)
-
-
-def schemas_authentification(entete: str) -> list[str]:
-    """Schémas annoncés dans un en-tête WWW-Authenticate (requests joint plusieurs en-têtes par des virgules)."""
-    trouves = re.findall(r"(?:^|,)\s*(Basic|Digest|Bearer|Negotiate|NTLM)\b", entete or "", flags=re.IGNORECASE)
-    resultat: list[str] = []
-    for schema in trouves:
-        schema = schema.capitalize() if schema.upper() != "NTLM" else "NTLM"
-        if schema not in resultat:
-            resultat.append(schema)
-    return resultat
-
-
-def choisir_auth(schemas: list[str], utilisateur: str, mot_de_passe: str) -> AuthBase | None:
-    """Digest de préférence, Basic seulement s'il est le seul annoncé, None si aucun des deux."""
-    if "Digest" in schemas:
-        return HTTPDigestAuth(utilisateur, mot_de_passe)
-    if "Basic" in schemas:
-        return HTTPBasicAuth(utilisateur, mot_de_passe)
-    return None
 
 
 def statistiques(durees_ms: list[float]) -> dict[str, float]:

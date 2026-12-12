@@ -13,6 +13,7 @@ import smtplib
 import ssl
 import threading
 import time
+import unicodedata
 from collections.abc import Callable
 from datetime import datetime
 from email.message import EmailMessage
@@ -52,6 +53,63 @@ def corps_courriel(nom_camera: str, horodatage: datetime, nb_zones: int, image_j
     return (
         f"Un mouvement a été détecté par la caméra {nom_camera} le {formater_date(horodatage)}, dans {zones}. "
         f"{image} Action attendue : vérifiez la scène et, au besoin, intervenez ou prévenez la personne responsable."
+    )
+
+
+LONGUEUR_SMS_MAX = 160
+"""Un segment SMS en alphabet GSM-7 ; un seul caractère hors de cet alphabet le réduirait à 70."""
+
+GSM7_BASE = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 \n\r"
+    "@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!\"#¤%&'()*+,-./:;<=>?¡ÄÖÑÜ§¿äöñüà"
+)
+"""Table de base de l'alphabet GSM 03.38 ; la table d'extension ([, ], {, €...) compte double et n'est pas retenue."""
+
+_REMPLACEMENTS_GSM7 = {
+    "\u2019": "'", "\u2018": "'", "«": '"', "»": '"',
+    "\u2014": "-", "\u2013": "-", "\u2026": "...",
+    "œ": "oe", "Œ": "OE", "æ": "ae", "Æ": "AE", "ø": "o", "Ø": "O", "ß": "ss",
+}  # fmt: skip
+
+
+def en_gsm7(texte: str) -> str:
+    """Convertit un texte en GSM-7 sans accents ; un caractère sans équivalent devient « ? »."""
+    for caractere, remplacement in _REMPLACEMENTS_GSM7.items():
+        texte = texte.replace(caractere, remplacement)
+    decompose = unicodedata.normalize("NFKD", texte)
+    sans_accents = "".join(c for c in decompose if not unicodedata.combining(c))
+    return "".join(c if c in GSM7_BASE else "?" for c in sans_accents)
+
+
+def _sms_court(gabarit: Callable[[str], str], nom_camera: str) -> str:
+    """Applique le gabarit en raccourcissant au besoin le nom pour tenir en un segment."""
+    nom = en_gsm7(nom_camera)
+    texte = gabarit(nom)
+    while len(texte) > LONGUEUR_SMS_MAX and nom:
+        nom = nom[:-1]
+        texte = gabarit(nom)
+    return texte
+
+
+def texte_sms(nom_camera: str, horodatage: datetime, nb_zones: int) -> str:
+    """SMS d'alerte, sans image ni lien (ENF-S4), en un seul segment."""
+    date = en_gsm7(formater_date(horodatage))
+    return _sms_court(
+        lambda nom: (
+            f"Alerte : mouvement detecte par la camera {nom} le {date} (zones : {nb_zones}). "
+            "Verifiez la scene et le courriel."
+        ),
+        nom_camera,
+    )
+
+
+def texte_sms_test(nom_camera: str) -> str:
+    return _sms_court(
+        lambda nom: (
+            f"Essai d'alerte : camera {nom}. Aucun mouvement detecte. "
+            "Si vous lisez ce SMS, les alertes par SMS fonctionnent."
+        ),
+        nom_camera,
     )
 
 
@@ -202,21 +260,90 @@ class NotificateurCourriel:
             journal.warning("Destinataires refusés par le serveur : %s", ", ".join(refuses))
 
 
+DELAI_TWILIO_S = 10.0
+"""Délai d'une requête à Twilio, comme pour le courriel : sans lui, un serveur muet bloquerait le fil d'alertes."""
+
+
+def creer_client_twilio(sid: str, jeton: str) -> Any:
+    """Crée le client de l'API Twilio ; twilio n'est chargé qu'au premier envoi de SMS."""
+    from twilio.http.http_client import TwilioHttpClient
+    from twilio.rest import Client
+
+    return Client(sid, jeton, http_client=TwilioHttpClient(timeout=DELAI_TWILIO_S))
+
+
+def masquer_numero(numero: str) -> str:
+    """Désigne un numéro par ses 4 derniers chiffres, pour ne pas l'écrire en entier dans un message."""
+    chiffres = "".join(c for c in numero if c.isdigit())
+    return f"numéro se terminant par {chiffres[-4:]}"
+
+
 class NotificateurSMS:
-    """SMS par l'API de Twilio, sans image ni lien (ENF-S4), sans accents (GSM-7)."""
+    """SMS par l'API de Twilio, sans image ni lien (ENF-S4), sans accents (GSM-7).
+
+    Twilio envoie un SMS par numéro. Les numéros déjà atteints pour l'événement en cours sont
+    retenus : un nouvel essai de ServiceAlertes ne vise que les numéros manqués, sans doublon.
+    """
 
     canal = "SMS"
 
-    def __init__(self, destinataires: tuple[str, ...], nom_camera: str, secrets: Secrets) -> None:
+    def __init__(
+        self,
+        destinataires: tuple[str, ...],
+        nom_camera: str,
+        secrets: Secrets,
+        *,
+        creer_client: Callable[[str, str], Any] = creer_client_twilio,
+    ) -> None:
         self.destinataires = destinataires
         self.nom_camera = nom_camera
         self._secrets = secrets
+        self._creer_client = creer_client
+        self._atteints: tuple[int, set[str]] | None = None
 
     def envoyer(self, evenement: Evenement) -> None:
-        raise NotImplementedError
+        if self._atteints is None or self._atteints[0] != evenement.identifiant:
+            self._atteints = (evenement.identifiant, set())
+        texte = texte_sms(self.nom_camera, evenement.horodatage, len(evenement.zones))
+        self._transmettre(texte, self._atteints[1])
 
     def envoyer_test(self) -> None:
-        raise NotImplementedError
+        self._transmettre(texte_sms_test(self.nom_camera), set())
+
+    def _transmettre(self, texte: str, atteints: set[str]) -> None:
+        """Envoie aux numéros pas encore atteints ; ajoute à atteints ceux qui réussissent."""
+        from twilio.base.exceptions import TwilioRestException
+
+        if not self.destinataires:
+            raise ErreurEnvoi("Aucun destinataire de SMS n'est configuré.")
+        secrets = self._secrets
+        if not (secrets.twilio_sid and secrets.twilio_jeton and secrets.twilio_numero):
+            raise ErreurEnvoi(
+                "Identifiants Twilio absents ; renseignez TWILIO_SID, TWILIO_JETON et TWILIO_NUMERO dans .env."
+            )
+        client = self._creer_client(secrets.twilio_sid, secrets.twilio_jeton)
+        echecs: list[str] = []
+        for numero in self.destinataires:
+            if numero in atteints:
+                continue
+            try:
+                client.messages.create(to=numero, from_=secrets.twilio_numero, body=texte)
+            except TwilioRestException as erreur:
+                if erreur.code == 20003:
+                    raise ErreurEnvoi(
+                        "Identifiants Twilio refusés ; vérifiez TWILIO_SID et TWILIO_JETON dans .env."
+                    ) from None
+                if erreur.code == 21608:
+                    cause = "non vérifié (compte d'essai Twilio)"
+                else:
+                    cause = f"refusé par Twilio (code {erreur.code})"
+                echecs.append(f"{masquer_numero(numero)} : {cause}")
+            except Exception as erreur:
+                echecs.append(f"{masquer_numero(numero)} : Twilio injoignable ({type(erreur).__name__})")
+            else:
+                atteints.add(numero)
+        if echecs:
+            raise ErreurEnvoi("Échec du SMS : " + " ; ".join(echecs) + ".")
 
 
 _DEMANDE_TEST = object()

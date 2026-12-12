@@ -82,10 +82,10 @@ __kernel void initialiser(__global const uchar *image, __global long *mu, __glob
 
 __kernel void comparer(__global const uchar *image, __global const long *mu, __global const long *var,
                        __global const uchar *exclusion, __global uchar *brut, __global int *compte,
-                       int simple, long seuil_simple, long seuil_min, long seuil_max) {{
+                       int simple, long seuil_simple, long seuil_min, long seuil_max, long coef) {{
     int i = get_global_id(0);
     long d = ((long)image[i] << 8) - mu[i];
-    long seuil = simple ? seuil_simple : clamp(var[i] * 1600, seuil_min, seuil_max);
+    long seuil = simple ? seuil_simple : clamp(var[i] * coef, seuil_min, seuil_max);
     uchar m = (d * d > seuil) && exclusion[i] == 0;
     brut[i] = m;
     if (m) atomic_inc(compte);
@@ -296,7 +296,7 @@ class MoteurCalculGPU:
         self._k["comparer"](
             self._file, (n,), None, t["reduite"], t["mu"], t["var"], t["exclusion"], t["brut"], t["compte"],
             np.int32(1 if self._p.mode == "simple" else 0), np.int64(int(self._p.seuil_fixe) ** 2 << q2),
-            np.int64(mc.SEUIL_MIN**2 << q2), np.int64(mc.SEUIL_MAX**2 << q2),
+            np.int64(mc.SEUIL_MIN**2 << q2), np.int64(mc.SEUIL_MAX**2 << q2), np.int64(mc.COEF_SEUIL),
         )  # fmt: skip
         cl.enqueue_copy(self._file, compte, t["compte"])
         return float(compte[0]) / self._surveilles if self._surveilles else 0.0

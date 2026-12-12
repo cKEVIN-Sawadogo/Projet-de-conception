@@ -51,6 +51,8 @@ Q_ALPHA = 16  # virgule fixe des taux d'apprentissage
 SIGMA_INITIAL = 6  # 2,5 x 6 = 15 : seuil initial égal au plancher
 VAR_INITIALE = SIGMA_INITIAL**2 << Q
 SEUIL_MIN, SEUIL_MAX, SEUIL_SIMPLE_DEFAUT = 15, 40, 25
+K_SIGMA = 2.5  # pixel en mouvement si |d| > k sigma, borné entre SEUIL_MIN et SEUIL_MAX
+COEF_SEUIL = round(K_SIGMA**2 * (1 << Q))  # k² en Q8 : var (Q8) x 1600 = 6,25 var en Q16
 FRACTION_MAX = 0.40  # garde des 40 % (EF-08)
 DIVISEUR_MOUVEMENT = 10  # alpha des pixels en mouvement = alpha / 10
 
@@ -240,8 +242,8 @@ class MoteurCalculCPU:
     def _seuil_carre(self) -> np.ndarray | int:
         if self._p.mode == "simple":
             return int(self._p.seuil_fixe) ** 2 << (2 * Q)
-        # 6,25 x var (Q8) en Q16 = var x 1600, borné entre 15² et 40² en Q16
-        return np.clip(self._var * 1600, SEUIL_MIN**2 << (2 * Q), SEUIL_MAX**2 << (2 * Q))
+        # k² x var en Q16, borné entre SEUIL_MIN² et SEUIL_MAX² (constantes lues à l'appel, pour le balayage)
+        return np.clip(self._var * COEF_SEUIL, SEUIL_MIN**2 << (2 * Q), SEUIL_MAX**2 << (2 * Q))
 
     def _en_apprentissage(self) -> bool:
         return self._vues < images_apprentissage(self._p)

@@ -66,9 +66,14 @@ def lignes_journal(
 
 
 def texte_barre(etat: EtatSysteme) -> str:
-    """Barre d'état : le dernier message de l'Orchestrateur, sinon un problème de caméra en cours."""
+    """Barre d'état : le dernier message de l'Orchestrateur, sinon un problème de caméra pendant la surveillance.
+
+    L'Orchestrateur efface son message quand la caméra change d'état : le dernier événement l'emporte.
+    """
     if etat.message:
         return etat.message
+    if not etat.active:
+        return ""
     if etat.etat_camera == "hors_ligne":
         return "Caméra hors ligne : nouvel essai automatique."
     if etat.etat_camera == "figee":

@@ -818,3 +818,18 @@ def test_arret_en_cours_dans_etat(tmp_path):
     assert not b.orchestrateur.etat().arret_en_cours
     b.orchestrateur.arreter()
     assert b.orchestrateur.etat().arret_en_cours
+
+
+def test_changement_camera_efface_le_message(tmp_path):
+    b = banc(tmp_path)
+    b.orchestrateur.demarrer()
+    deposer(b, EtatAcquisition("en_ligne"))
+    b.orchestrateur.cycle()
+    b.orchestrateur.appliquer_configuration(donnees())
+    assert b.orchestrateur.etat().message == "Configuration enregistrée."
+    deposer(b, EtatAcquisition("en_ligne"))
+    b.orchestrateur.cycle()
+    assert b.orchestrateur.etat().message == "Configuration enregistrée."
+    deposer(b, EtatAcquisition("hors_ligne"))
+    b.orchestrateur.cycle()
+    assert b.orchestrateur.etat().message == ""

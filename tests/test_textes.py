@@ -88,6 +88,12 @@ def test_journal_vide():
 
 def test_barre():
     assert texte_barre(EtatSysteme(message="Échec de l'envoi", etat_camera="hors_ligne")) == "Échec de l'envoi"
-    assert texte_barre(EtatSysteme(etat_camera="hors_ligne")) == "Caméra hors ligne : nouvel essai automatique."
-    assert texte_barre(EtatSysteme(etat_camera="figee")) == "Image figée : la caméra renvoie toujours la même image."
-    assert texte_barre(EtatSysteme(etat_camera="en_ligne")) == ""
+    hors_ligne = EtatSysteme(etat_camera="hors_ligne", active=True)
+    assert texte_barre(hors_ligne) == "Caméra hors ligne : nouvel essai automatique."
+    figee = EtatSysteme(etat_camera="figee", active=True)
+    assert texte_barre(figee) == "Image figée : la caméra renvoie toujours la même image."
+    assert texte_barre(EtatSysteme(etat_camera="en_ligne", active=True)) == ""
+
+
+def test_barre_camera_ignoree_hors_surveillance():
+    assert texte_barre(EtatSysteme(etat_camera="hors_ligne")) == ""

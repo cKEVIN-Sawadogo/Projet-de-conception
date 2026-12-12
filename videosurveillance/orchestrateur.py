@@ -343,6 +343,7 @@ class Orchestrateur:
                 if message.etat != self._dernier_etat_camera:
                     self._dernier_etat_camera = message.etat
                     self._changements_camera.append(ChangementCamera(self._maintenant(), message.etat))
+                    self._message = ""  # le dernier événement l'emporte : la barre montre l'état de la caméra
             elif isinstance(message, TrameImage):
                 self._derniere_trame = message
                 self._trame_prete = message

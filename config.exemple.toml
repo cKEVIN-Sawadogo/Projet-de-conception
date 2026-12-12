@@ -24,3 +24,5 @@ destinataires_sms = []
 sms_actif = false
 refroidissement_s = 60.0           # EF-11
 conservation_jours = 7             # ENF-S3
+serveur_smtp = "smtp.gmail.com"    # serveur d'envoi des courriels d'alerte
+port_smtp = 465                    # 465 (TLS) ou 587 (STARTTLS), ENF-S2

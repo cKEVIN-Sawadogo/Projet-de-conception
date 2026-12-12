@@ -43,6 +43,9 @@ CHOIX: dict[str, tuple[str, ...]] = {
 LONGUEUR_NOM_CAMERA_MAX = 30
 """Le nom de la caméra figure dans le SMS, qui doit tenir en un segment de 160 caractères."""
 
+PORTS_SMTP = (465, 587)
+"""Ports SMTP chiffrés (ENF-S2) : 465 en TLS dès la connexion, 587 en STARTTLS."""
+
 TABLES = ("camera", "detection", "alertes")
 
 _ABSENT = object()
@@ -82,6 +85,8 @@ class Configuration:
     sms_actif: bool = False
     refroidissement_s: float = 60.0
     conservation_jours: int = 7
+    serveur_smtp: str = "smtp.gmail.com"
+    port_smtp: int = 465
 
 
 @dataclass(frozen=True)
@@ -132,6 +137,8 @@ def _vers_dict(configuration: Configuration) -> dict[str, dict[str, Any]]:
             "sms_actif": configuration.sms_actif,
             "refroidissement_s": configuration.refroidissement_s,
             "conservation_jours": configuration.conservation_jours,
+            "serveur_smtp": configuration.serveur_smtp,
+            "port_smtp": configuration.port_smtp,
         },
     }
 
@@ -160,6 +167,8 @@ def _depuis_dict(donnees: dict[str, dict[str, Any]]) -> Configuration:
         sms_actif=alertes["sms_actif"],
         refroidissement_s=float(alertes["refroidissement_s"]),
         conservation_jours=alertes["conservation_jours"],
+        serveur_smtp=alertes["serveur_smtp"],
+        port_smtp=alertes["port_smtp"],
     )
 
 
@@ -298,6 +307,14 @@ def valider(donnees: dict[str, Any], *, exiger_destinataire: bool = True) -> lis
     nom_camera = lire("camera.nom_camera")
     if isinstance(nom_camera, str) and len(nom_camera) > LONGUEUR_NOM_CAMERA_MAX:
         signaler("camera.nom_camera", f"Le nom de la caméra doit compter au plus {LONGUEUR_NOM_CAMERA_MAX} caractères.")
+
+    serveur_smtp = lire("alertes.serveur_smtp")
+    if serveur_smtp is not _ABSENT and (not isinstance(serveur_smtp, str) or not serveur_smtp.strip()):
+        signaler("alertes.serveur_smtp", "Entrez l'adresse du serveur SMTP.")
+
+    port_smtp = lire("alertes.port_smtp")
+    if port_smtp is not _ABSENT and not (_est_entier(port_smtp) and port_smtp in PORTS_SMTP):
+        signaler("alertes.port_smtp", "Choisissez 465 (TLS) ou 587 (STARTTLS).")
 
     sms_actif = lire("alertes.sms_actif")
     if sms_actif is not _ABSENT and not isinstance(sms_actif, bool):

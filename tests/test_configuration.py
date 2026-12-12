@@ -44,6 +44,8 @@ DONNEES_VALIDES = {
         "sms_actif": False,
         "refroidissement_s": 60.0,
         "conservation_jours": 7,
+        "serveur_smtp": "smtp.gmail.com",
+        "port_smtp": 465,
     },
 }
 
@@ -269,6 +271,8 @@ def test_relecture_identique(tmp_path):
         destinataires_courriel=("op@exemple.ca",),
         sms_actif=True,
         destinataires_sms=("+15145550000",),
+        serveur_smtp="smtp.exemple.ca",
+        port_smtp=587,
     )
     enregistrer_configuration(c, tmp_path / "config.toml")
     assert charger_configuration(tmp_path / "config.toml") == c
@@ -377,3 +381,22 @@ def test_config_en_ansi(tmp_path, caplog):
     chemin.write_bytes('[camera]\nnom_camera = "Caméra"\n'.encode("cp1252"))
     assert charger_configuration(chemin) == Configuration()
     assert len(_erreurs_journalisees(caplog)) == 1
+
+
+# Serveur et port SMTP (issue #8)
+
+
+@pytest.mark.parametrize(
+    "port, accepte", [(465, True), (587, True), (25, False), ("465", False), (465.0, False), (True, False)]
+)
+def test_port_smtp(port, accepte):
+    assert ("alertes.port_smtp" not in _champs_fautifs(_donnees(**{"alertes.port_smtp": port}))) == accepte
+
+
+@pytest.mark.parametrize("serveur", ["", "   ", 5])
+def test_serveur_smtp_invalide(serveur):
+    assert _champs_fautifs(_donnees(**{"alertes.serveur_smtp": serveur})) == ["alertes.serveur_smtp"]
+
+
+def test_smtp_par_defaut():
+    assert (Configuration().serveur_smtp, Configuration().port_smtp) == ("smtp.gmail.com", 465)

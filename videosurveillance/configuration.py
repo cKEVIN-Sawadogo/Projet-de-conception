@@ -110,7 +110,7 @@ class Secrets:
     twilio_numero: str = field(default="", repr=False)
 
 
-def _vers_dict(configuration: Configuration) -> dict[str, dict[str, Any]]:
+def vers_dict(configuration: Configuration) -> dict[str, dict[str, Any]]:
     """Met la configuration sous la forme du fichier TOML, avec des listes à la place des tuples."""
     detection = configuration.detection
     return {
@@ -143,8 +143,8 @@ def _vers_dict(configuration: Configuration) -> dict[str, dict[str, Any]]:
     }
 
 
-def _depuis_dict(donnees: dict[str, dict[str, Any]]) -> Configuration:
-    """Inverse de _vers_dict ; donnees doit être complet et déjà validé."""
+def depuis_dict(donnees: dict[str, dict[str, Any]]) -> Configuration:
+    """Inverse de vers_dict ; donnees doit être complet et déjà validé."""
     camera, detection, alertes = (donnees[nom] for nom in TABLES)
     return Configuration(
         source=camera["source"],
@@ -189,7 +189,7 @@ def charger_configuration(chemin: Path) -> Configuration:
         journal.error("Configuration illisible (%s) : %s ; valeurs par défaut utilisées", chemin, erreur)
         return defauts
 
-    fusion = _vers_dict(defauts)
+    fusion = vers_dict(defauts)
     for nom_table, table in contenu.items():
         if nom_table not in fusion:
             journal.warning("Section inconnue [%s] ignorée dans %s", nom_table, chemin)
@@ -208,7 +208,7 @@ def charger_configuration(chemin: Path) -> Configuration:
             journal.error("Configuration invalide (%s), %s : %s", chemin, erreur.champ, erreur.message)
         journal.error("Valeurs par défaut utilisées ; le fichier %s est conservé tel quel", chemin)
         return defauts
-    return _depuis_dict(fusion)
+    return depuis_dict(fusion)
 
 
 def _est_entier(valeur: Any) -> bool:
@@ -368,7 +368,7 @@ def enregistrer_configuration(configuration: Configuration, chemin: Path) -> Non
     Le fichier temporaire est dans le même dossier, pour que le remplacement soit
     atomique : une panne laisse l'ancien fichier intact, jamais un fichier à moitié écrit.
     """
-    texte = tomli_w.dumps(_vers_dict(configuration))
+    texte = tomli_w.dumps(vers_dict(configuration))
     temporaire = tempfile.NamedTemporaryFile(
         "w", encoding="utf-8", dir=chemin.parent, prefix=f"{chemin.name}.", suffix=".tmp", delete=False
     )

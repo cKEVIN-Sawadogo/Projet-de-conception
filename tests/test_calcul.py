@@ -250,7 +250,14 @@ def test_erreur_du_gpu_passage_au_cpu():
 # choisir_moteur
 
 
-def test_choisir_moteur_repli_sur_le_cpu(caplog):
+def test_choisir_moteur_repli_sur_le_cpu(monkeypatch, caplog):
+    from videosurveillance.calcul import moteur_gpu
+
+    class SansGPU:
+        def __init__(self):
+            raise RuntimeError("aucun GPU OpenCL trouvé")
+
+    monkeypatch.setattr(moteur_gpu, "MoteurCalculGPU", SansGPU)  # même résultat sur un poste avec ou sans GPU
     with caplog.at_level(logging.INFO):
         moteur = choisir_moteur("gpu")
     assert moteur.nom == "CPU" and "repli sur le CPU" in caplog.text
@@ -266,7 +273,7 @@ def test_choisir_moteur_cpu_demande():
 def test_boucle_calcul_en_mode_spawn_avec_arret_propre():
     contexte = multiprocessing.get_context("spawn")
     entree, sortie, journal = contexte.Queue(), contexte.Queue(), contexte.Queue()
-    configuration = Configuration()
+    configuration = dataclasses.replace(Configuration(), preference_moteur="cpu")  # indépendant du poste
     processus = contexte.Process(target=boucle_calcul, args=(entree, sortie, journal, configuration), daemon=True)
     processus.start()
     scene = Scene(bruit=1.0)
@@ -308,3 +315,16 @@ def test_enf_p1_mediane_sous_200_ms_a_640_x_480():
     trames = [scene.trame(intrus=[(100 + i, 100, 40, 60, 60)] if i % 2 else ()) for i in range(120)]
     durees = [analyseur.analyser(t).duree_ms for t in trames][20:]
     assert statistics.median(durees) <= 200
+
+
+def test_choisir_moteur_retient_le_gpu_disponible(monkeypatch, caplog):
+    from videosurveillance.calcul import moteur_gpu
+
+    class GPUFactice:
+        nom = "GPU"
+        description = "GPU factice (essai)"
+
+    monkeypatch.setattr(moteur_gpu, "MoteurCalculGPU", GPUFactice)
+    with caplog.at_level(logging.INFO):
+        moteur = choisir_moteur("gpu")
+    assert moteur.nom == "GPU" and "GPU factice (essai)" in caplog.text

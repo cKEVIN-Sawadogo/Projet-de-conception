@@ -140,6 +140,16 @@ def masque_exclusion(
     return masque
 
 
+def alpha(p: ParametresDetection) -> float:
+    """alpha = intervalle / tau (2.6) : 0,05 à 1 image par seconde avec tau = 20 s."""
+    return min(1.0, (1.0 / p.cadence) / p.tau_s)
+
+
+def images_apprentissage(p: ParametresDetection) -> int:
+    """L'apprentissage dure tau : 20 images à 1 image par seconde."""
+    return max(1, math.ceil(p.tau_s * p.cadence))
+
+
 def taux_q16(alpha: float) -> int:
     return round(alpha * (1 << Q_ALPHA))
 
@@ -233,25 +243,18 @@ class MoteurCalculCPU:
         # 6,25 x var (Q8) en Q16 = var x 1600, borné entre 15² et 40² en Q16
         return np.clip(self._var * 1600, SEUIL_MIN**2 << (2 * Q), SEUIL_MAX**2 << (2 * Q))
 
-    def _alpha(self) -> float:
-        intervalle = 1.0 / self._p.cadence
-        return min(1.0, intervalle / self._p.tau_s)
-
-    def _images_apprentissage(self) -> int:
-        return max(1, math.ceil(self._p.tau_s * self._p.cadence))
-
     def _en_apprentissage(self) -> bool:
-        return self._vues < self._images_apprentissage()
+        return self._vues < images_apprentissage(self._p)
 
     def _mettre_a_jour(self, d: np.ndarray, masque: np.ndarray, apprentissage: bool) -> None:
-        alpha = taux_q16(self._alpha())
+        taux_calme = taux_q16(alpha(self._p))
         if apprentissage:
-            alpha = max(alpha, taux_q16(1.0 / (self._vues + 1)))  # moyenne cumulée au début
+            taux_calme = max(taux_calme, taux_q16(1.0 / (self._vues + 1)))  # moyenne cumulée au début
         calme = masque == 0
-        alpha_mvt = taux_q16(self._alpha() / DIVISEUR_MOUVEMENT)
-        taux = np.where(calme, alpha, alpha_mvt)
+        alpha_mvt = taux_q16(alpha(self._p) / DIVISEUR_MOUVEMENT)
+        taux = np.where(calme, taux_calme, alpha_mvt)
         self._mu = self._mu + _arrondi_q16(taux * d)
         d2_q8 = (d * d) >> Q
-        nouvelle_var = self._var + _arrondi_q16(alpha * (d2_q8 - self._var))
+        nouvelle_var = self._var + _arrondi_q16(taux_calme * (d2_q8 - self._var))
         self._var = np.where(calme, nouvelle_var, self._var)  # variance inchangée sur le mouvement
         self._vues += 1

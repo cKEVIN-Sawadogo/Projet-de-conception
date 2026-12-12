@@ -3,6 +3,7 @@
 import dataclasses
 import importlib
 import pickle
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -38,9 +39,15 @@ def test_module_importable(nom):
 
 
 def test_pyopencl_jamais_importe_par_le_processus_principal():
-    for nom in MODULES:
-        importlib.import_module(nom)
-    assert "pyopencl" not in sys.modules
+    """Vérifié dans un Python neuf : d'autres tests créent légitimement un moteur GPU dans le processus de pytest."""
+    code = (
+        "import importlib, sys\n"
+        f"for nom in {MODULES!r}:\n"
+        "    importlib.import_module(nom)\n"
+        "print('pyopencl' in sys.modules)"
+    )
+    sortie = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert sortie.stdout.strip() == "False"
 
 
 def _trame():

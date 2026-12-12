@@ -7,7 +7,6 @@ sous la garde ``if __name__ == "__main__"`` (document des composantes, 2.4).
 
 from __future__ import annotations
 
-import sys
 import tkinter as tk
 from collections.abc import Callable
 from multiprocessing import freeze_support
@@ -35,11 +34,16 @@ def main(
     try:
         fenetre = creer_fenetre()
         try:
-            EcranControle(fenetre, orchestrateur).rafraichir()
+            fenetre.title("Vidéosurveillance : écran de contrôle")
+            ecran = EcranControle(fenetre, orchestrateur)
+
+            def fermeture() -> None:
+                ecran.fermer()
+                fenetre.destroy()
+
+            fenetre.protocol("WM_DELETE_WINDOW", fermeture)
+            ecran.rafraichir()
             fenetre.mainloop()
-        except NotImplementedError:
-            print("L'écran de contrôle n'est pas encore réalisé (issue #11).", file=sys.stderr)
-            return 1
         finally:
             try:
                 fenetre.destroy()

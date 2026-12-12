@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import multiprocessing
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -764,3 +764,72 @@ def test_interpreteur_sort_apres_fermer(tmp_path):
     except subprocess.TimeoutExpired:
         pytest.fail("l'interpréteur ne s'est pas terminé après fermer()")
     assert sortie.returncode == 0, sortie.stderr
+
+
+# Changements d'état de la caméra (issue #11)
+
+class Heures:
+    """Donne 14:00:00, 14:00:01, ... à chaque appel."""
+
+    def __init__(self):
+        self.n = 0
+
+    def __call__(self):
+        self.n += 1
+        return datetime(2026, 12, 1, 14, 0, 0) + timedelta(seconds=self.n - 1)
+
+
+def test_changement_camera_enregistre(tmp_path):
+    b = banc(tmp_path, maintenant=Heures())
+    b.orchestrateur.demarrer()
+    deposer(b, EtatAcquisition("en_ligne"), EtatAcquisition("en_ligne"))
+    b.orchestrateur.cycle()
+    deposer(b, EtatAcquisition("hors_ligne"))
+    b.orchestrateur.cycle()
+    changements = b.orchestrateur.etat().changements_camera
+    assert [c.etat for c in changements] == ["en_ligne", "hors_ligne"]
+    assert [c.horodatage.second for c in changements] == [0, 1]
+
+
+def test_changements_camera_bornes(tmp_path):
+    b = banc(tmp_path, maintenant=Heures())
+    b.orchestrateur.demarrer()
+    for n in range(25):
+        deposer(b, EtatAcquisition("hors_ligne" if n % 2 else "en_ligne"))
+        b.orchestrateur.cycle()
+    changements = b.orchestrateur.etat().changements_camera
+    assert len(changements) == 20
+    assert changements[-1].horodatage.second == 24
+
+
+def test_changements_camera_gardes_apres_arret(tmp_path):
+    b = banc(tmp_path)
+    b.orchestrateur.demarrer()
+    deposer(b, EtatAcquisition("figee"))
+    b.orchestrateur.cycle()
+    b.orchestrateur.arreter()
+    cycler_jusqua(b, lambda: not b.orchestrateur.arret_en_cours)
+    assert [c.etat for c in b.orchestrateur.etat().changements_camera] == ["figee"]
+
+
+def test_arret_en_cours_dans_etat(tmp_path):
+    b = banc(tmp_path, cible_calcul=doublures.cible_muette)
+    b.orchestrateur.demarrer()
+    assert not b.orchestrateur.etat().arret_en_cours
+    b.orchestrateur.arreter()
+    assert b.orchestrateur.etat().arret_en_cours
+
+
+def test_changement_camera_efface_le_message(tmp_path):
+    b = banc(tmp_path)
+    b.orchestrateur.demarrer()
+    deposer(b, EtatAcquisition("en_ligne"))
+    b.orchestrateur.cycle()
+    b.orchestrateur.appliquer_configuration(donnees())
+    assert b.orchestrateur.etat().message == "Configuration enregistrée."
+    deposer(b, EtatAcquisition("en_ligne"))
+    b.orchestrateur.cycle()
+    assert b.orchestrateur.etat().message == "Configuration enregistrée."
+    deposer(b, EtatAcquisition("hors_ligne"))
+    b.orchestrateur.cycle()
+    assert b.orchestrateur.etat().message == ""

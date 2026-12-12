@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from PIL import Image, ImageTk
 
+from videosurveillance.interface.ecran_configuration import EcranConfiguration
 from videosurveillance.interface.textes import lignes_etat, lignes_journal, texte_barre
 from videosurveillance.orchestrateur import PERIODE_CYCLE_S
 
@@ -23,11 +24,11 @@ journal = logging.getLogger(__name__)
 
 LARGEUR_IMAGE, HAUTEUR_IMAGE = 640, 480
 LARGEUR_PANNEAU = 480
+"""Largeur des panneaux de droite en pixels ; les textes longs y passent à la ligne."""
 LARGEUR_JOURNAL = 78
 """Largeur du journal en caractères : une ligne datée avec statuts courriel et SMS y tient en entier."""
 _AUCUNE = object()
 """Trame affichée au départ : différente de None, pour que « Aucune image » soit dessiné au premier rappel."""
-"""Largeur des panneaux de droite en pixels ; les textes longs y passent à la ligne."""
 VERT_TITRE = "#c6e0b4"
 GRIS_IMAGE = "#dddddd"
 
@@ -42,6 +43,7 @@ class EcranControle:
         self._trame_affichee: Any = _AUCUNE
         self._photo: ImageTk.PhotoImage | None = None
         self._lignes_affichees: list[str] = []
+        self.ecran_configuration: EcranConfiguration | None = None
         self._construire()
 
     def _construire(self) -> None:
@@ -72,8 +74,9 @@ class EcranControle:
         boutons.grid(row=3, column=0, sticky="w", pady=10)
         self.bouton_demarrer = tk.Button(boutons, text="Démarrer", width=16, command=self.orchestrateur.demarrer)
         self.bouton_arreter = tk.Button(boutons, text="Arrêter", width=16, command=self.orchestrateur.arreter)
-        # Désactivé jusqu'à l'écran de configuration (issue #12).
-        self.bouton_configuration = tk.Button(boutons, text="Configuration", width=16, state="disabled")
+        self.bouton_configuration = tk.Button(
+            boutons, text="Configuration", width=16, command=self.ouvrir_configuration
+        )
         self.bouton_tester = tk.Button(
             boutons, text="Tester l'alerte", width=16, command=self.orchestrateur.tester_alerte
         )
@@ -119,6 +122,19 @@ class EcranControle:
         demarrable = not etat.active and not etat.arret_en_cours
         self.bouton_demarrer.configure(state="normal" if demarrable else "disabled")
         self.bouton_arreter.configure(state="normal" if etat.active else "disabled")
+
+    def ouvrir_configuration(self) -> None:
+        """Ouvre l'écran de configuration, ou ramène au premier plan celui qui est déjà ouvert."""
+        if self.ecran_configuration is not None:
+            self.ecran_configuration.fenetre.deiconify()
+            self.ecran_configuration.fenetre.lift()
+            return
+        self.ecran_configuration = EcranConfiguration(
+            self.parent, self.orchestrateur, a_la_fermeture=self._configuration_fermee
+        )
+
+    def _configuration_fermee(self) -> None:
+        self.ecran_configuration = None
 
     def _afficher_image(self, etat: EtatSysteme) -> None:
         trame = etat.derniere_trame

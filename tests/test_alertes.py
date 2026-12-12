@@ -5,21 +5,33 @@ import email.policy
 import logging
 import queue
 import smtplib
+import subprocess
+import sys
 import time
 from datetime import datetime
 
 import pytest
+import requests
+from twilio.base.exceptions import TwilioRestException
 
 from videosurveillance.alertes import (
+    GSM7_BASE,
+    LONGUEUR_SMS_MAX,
     ErreurEnvoi,
     NotificateurCourriel,
+    NotificateurSMS,
     ServiceAlertes,
     corps_courriel,
     corps_test,
+    creer_client_twilio,
+    en_gsm7,
     formater_date,
+    masquer_numero,
     objet_courriel,
     objet_test,
     ouvrir_smtp,
+    texte_sms,
+    texte_sms_test,
 )
 from videosurveillance.configuration import Secrets
 from videosurveillance.messages import IDENTIFIANT_TEST, Evenement, ResultatEnvoi, Zone
@@ -478,3 +490,205 @@ def test_accents_dans_le_message_serialise():
     relu = email.message_from_bytes(fabrique.connexion.messages[0].as_bytes(), policy=email.policy.default)
     assert "Caméra du hall" in relu["Subject"]
     assert "Caméra du hall" in relu.get_body().get_content()
+
+
+# Texte du SMS (GSM-7, un seul segment)
+
+LETTRES_ACCENTUEES = set("àâäçéèêëîïôöùûüÿÀÂÄÇÉÈÊËÎÏÔÖÙÛÜÅåØøÑñìòÆæ")
+
+
+def _en_gsm7_sans_accent(texte):
+    return all(c in GSM7_BASE for c in texte) and not (set(texte) & LETTRES_ACCENTUEES)
+
+
+def test_gsm7_sans_accents():
+    assert en_gsm7("Caméra à côté, façade") == "Camera a cote, facade"
+
+
+def test_gsm7_ponctuation():
+    texte = "l\u2019entrée \u00abhall\u00bb \u2014 c\u0153ur\u2026 5 \u20ac"
+    assert en_gsm7(texte) == 'l\'entree "hall" - coeur... 5 ?'
+
+
+def test_gsm7_caracteres_exotiques():
+    assert _en_gsm7_sans_accent(en_gsm7("Caméra \U0001f4f7 \u6771\u4eac [hall] {1}"))
+
+
+def test_texte_sms_exemple():
+    assert texte_sms("Laboratoire", H, 2) == (
+        "Alerte : mouvement detecte par la camera Laboratoire le 1er decembre 2026 a 14 h 32 (zones : 2). "
+        "Verifiez la scene et le courriel."
+    )
+
+
+def test_texte_sms_sans_lien():
+    texte = texte_sms("Laboratoire", H, 2)
+    assert "http" not in texte and "www" not in texte
+
+
+def test_texte_sms_pire_cas():
+    texte = texte_sms("a" * 30, datetime(2026, 9, 1, 14, 32), 99)
+    assert len(texte) <= LONGUEUR_SMS_MAX
+    assert _en_gsm7_sans_accent(texte)
+
+
+def test_texte_sms_nom_raccourci():
+    texte = texte_sms("\u0153" * 30, datetime(2026, 9, 1, 14, 32), 99)
+    assert len(texte) <= LONGUEUR_SMS_MAX
+    assert texte.startswith("Alerte : mouvement detecte par la camera oe")
+
+
+def test_texte_sms_test():
+    texte = texte_sms_test("Labo")
+    assert "camera Labo" in texte and "Aucun mouvement detecte" in texte
+    assert len(texte) <= LONGUEUR_SMS_MAX
+    assert _en_gsm7_sans_accent(texte)
+
+
+# NotificateurSMS
+
+SECRETS_TWILIO = Secrets(twilio_sid="AC-sid-secret", twilio_jeton="jeton-secret", twilio_numero="+15145550000")
+NUMEROS = ("+15145550001", "+15145550002")
+
+
+class FauxMessagesTwilio:
+    def __init__(self, echecs):
+        self.echecs = echecs
+        self.appels = []
+
+    def create(self, **options):
+        self.appels.append(options)
+        erreur = self.echecs.get(options["to"])
+        if isinstance(erreur, list):
+            if erreur:
+                raise erreur.pop(0)
+        elif erreur is not None:
+            raise erreur
+        return object()
+
+
+class FauxClientTwilio:
+    """Remplace twilio.rest.Client ; echecs associe un numéro à une exception permanente ou à une liste consommée."""
+
+    def __init__(self, echecs=None):
+        self.messages = FauxMessagesTwilio(echecs or {})
+
+
+class FabriqueTwilio:
+    def __init__(self, client=None):
+        self.client = client or FauxClientTwilio()
+        self.appels = []
+
+    def __call__(self, sid, jeton):
+        self.appels.append((sid, jeton))
+        return self.client
+
+
+def _sms(fabrique, numeros=NUMEROS, secrets=SECRETS_TWILIO):
+    return NotificateurSMS(numeros, "Laboratoire", secrets, creer_client=fabrique)
+
+
+def _destinataires(fabrique):
+    return [appel["to"] for appel in fabrique.client.messages.appels]
+
+
+def test_un_sms_par_numero():
+    fabrique = FabriqueTwilio()
+    _sms(fabrique).envoyer(_evenement())
+    appels = fabrique.client.messages.appels
+    assert [a["to"] for a in appels] == list(NUMEROS)
+    assert all(a["from_"] == "+15145550000" and a["body"] == texte_sms("Laboratoire", H, 2) for a in appels)
+    assert all("media_url" not in a for a in appels)
+    assert fabrique.appels == [("AC-sid-secret", "jeton-secret")]
+
+
+def test_sms_identifiants_absents():
+    fabrique = FabriqueTwilio()
+    with pytest.raises(ErreurEnvoi):
+        _sms(fabrique, secrets=Secrets(twilio_sid="AC", twilio_jeton="j")).envoyer(_evenement())
+    assert fabrique.appels == []
+
+
+def test_sms_aucun_numero():
+    fabrique = FabriqueTwilio()
+    with pytest.raises(ErreurEnvoi):
+        _sms(fabrique, numeros=()).envoyer(_evenement())
+    assert fabrique.appels == []
+
+
+def test_sms_identifiants_refuses():
+    refus = TwilioRestException(401, "uri", msg="Authenticate", code=20003)
+    fabrique = FabriqueTwilio(FauxClientTwilio({n: refus for n in NUMEROS}))
+    with pytest.raises(ErreurEnvoi) as erreur:
+        _sms(fabrique).envoyer(_evenement())
+    message = str(erreur.value)
+    assert "TWILIO_SID" in message
+    assert "AC-sid-secret" not in message and "jeton-secret" not in message
+
+
+def test_numero_non_verifie():
+    refus = TwilioRestException(400, "uri", msg="unverified", code=21608)
+    fabrique = FabriqueTwilio(FauxClientTwilio({"+15145550002": refus}))
+    with pytest.raises(ErreurEnvoi) as erreur:
+        _sms(fabrique).envoyer(_evenement())
+    message = str(erreur.value)
+    assert "non vérifié (compte d'essai Twilio)" in message
+    assert "se terminant par 0002" in message
+    assert "+15145550002" not in message
+
+
+def test_twilio_injoignable():
+    panne = requests.ConnectionError("réseau coupé")
+    fabrique = FabriqueTwilio(FauxClientTwilio({n: panne for n in NUMEROS}))
+    with pytest.raises(ErreurEnvoi) as erreur:
+        _sms(fabrique).envoyer(_evenement())
+    assert "Twilio injoignable (ConnectionError)" in str(erreur.value)
+
+
+def test_nouvel_essai_vise_les_numeros_manques():
+    panne = TwilioRestException(500, "uri", code=30001)
+    fabrique = FabriqueTwilio(FauxClientTwilio({"+15145550002": [panne]}))
+    notificateur = _sms(fabrique)
+    evenement = _evenement()
+    with pytest.raises(ErreurEnvoi):
+        notificateur.envoyer(evenement)
+    notificateur.envoyer(evenement)
+    assert _destinataires(fabrique) == ["+15145550001", "+15145550002", "+15145550002"]
+
+
+def test_nouvel_evenement_repart_de_zero():
+    panne = TwilioRestException(500, "uri", code=30001)
+    fabrique = FabriqueTwilio(FauxClientTwilio({"+15145550002": [panne]}))
+    notificateur = _sms(fabrique)
+    with pytest.raises(ErreurEnvoi):
+        notificateur.envoyer(_evenement())
+    notificateur.envoyer(Evenement(8, H, (ZONE,), None))
+    assert _destinataires(fabrique)[2:] == list(NUMEROS)
+
+
+def test_envoyer_test_vise_tous_les_numeros():
+    panne = TwilioRestException(500, "uri", code=30001)
+    fabrique = FabriqueTwilio(FauxClientTwilio({"+15145550002": [panne]}))
+    notificateur = _sms(fabrique)
+    with pytest.raises(ErreurEnvoi):
+        notificateur.envoyer(_evenement())
+    notificateur.envoyer_test()
+    appels = fabrique.client.messages.appels[2:]
+    assert [a["to"] for a in appels] == list(NUMEROS)
+    assert all(a["body"] == texte_sms_test("Laboratoire") for a in appels)
+
+
+def test_masquage_numero_court():
+    assert masquer_numero("12") == "numéro se terminant par 12"
+    assert masquer_numero("+1 514 555 0000") == "numéro se terminant par 0000"
+
+
+def test_twilio_non_charge_a_limport():
+    code = "import sys, videosurveillance.alertes; print('twilio' in sys.modules)"
+    sortie = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert sortie.stdout.strip() == "False"
+
+
+def test_client_twilio_avec_delai():
+    client = creer_client_twilio("AC-sid-secret", "jeton-secret")
+    assert client.http_client.timeout == 10.0

@@ -66,6 +66,16 @@ ENVOIS_RECENTS = 10
 TRAMES_CHEZ_CALCUL_MAX = 2
 """Trames envoyées sans résultat reçu : la trame en attente plus au plus une trame perdue (ENF-F3)."""
 PERTES_AVANT_MESSAGE = 3
+CHANGEMENTS_CAMERA = 20
+"""Changements d'état de la caméra gardés en mémoire pour le journal de l'écran de contrôle."""
+
+
+@dataclass(frozen=True)
+class ChangementCamera:
+    """Passage de la caméra à un nouvel état, affiché dans le journal de l'écran (pas dans la base)."""
+
+    horodatage: datetime
+    etat: EtatCamera
 
 
 @dataclass(frozen=True)
@@ -81,6 +91,8 @@ class EtatSysteme:
     active: bool = False
     envois: tuple[ResultatEnvoi, ...] = ()
     configuration: Configuration | None = None
+    changements_camera: tuple[ChangementCamera, ...] = ()
+    arret_en_cours: bool = False
 
 
 def creer_source(configuration: Configuration, secrets: Secrets) -> SourceImages:
@@ -124,6 +136,7 @@ class Orchestrateur:
         configurer_journal: Callable[[Any], Any] = configurer_journal_technique,
         creer_service: Callable[[list[Any], queue.Queue], Any] = ServiceAlertes,
         horloge: Callable[[], float] = time.monotonic,
+        maintenant: Callable[[], datetime] = datetime.now,
     ) -> None:
         self.configuration = configuration
         self._secrets = secrets
@@ -139,10 +152,13 @@ class Orchestrateur:
         self._configurer_journal = configurer_journal
         self._creer_service = creer_service
         self._horloge = horloge
+        self._maintenant = maintenant
 
         self._active = False
         self._message = ""
         self._etat_camera: EtatCamera | None = None
+        self._dernier_etat_camera: EtatCamera | None = None
+        self._changements_camera: deque[ChangementCamera] = deque(maxlen=CHANGEMENTS_CAMERA)
         self._derniere_trame: TrameImage | None = None
         self._zones: tuple[Zone, ...] = ()
         self._moteur = ""
@@ -324,6 +340,9 @@ class Orchestrateur:
                 return
             if isinstance(message, EtatAcquisition):
                 self._etat_camera = message.etat
+                if message.etat != self._dernier_etat_camera:
+                    self._dernier_etat_camera = message.etat
+                    self._changements_camera.append(ChangementCamera(self._maintenant(), message.etat))
             elif isinstance(message, TrameImage):
                 self._derniere_trame = message
                 self._trame_prete = message
@@ -488,6 +507,8 @@ class Orchestrateur:
             journal=self._lignes,
             message=self._message,
             active=self._active,
+            arret_en_cours=self._arret_en_cours,
+            changements_camera=tuple(self._changements_camera),
             envois=tuple(self._envois),
             configuration=self.configuration,
         )

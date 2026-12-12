@@ -322,7 +322,7 @@ def banc(tmp_path: Path, configuration: Configuration | None = None, **surcharge
     options.update(surcharges)
     b.contexte = options["contexte"]
     b.orchestrateur = Orchestrateur(
-        configuration or Configuration(), Secrets(), tmp_path / "config.toml", **options
+        configuration or Configuration(), options.pop("secrets", Secrets()), tmp_path / "config.toml", **options
     )
     BANCS.append(b)
     return b

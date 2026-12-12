@@ -16,6 +16,9 @@ if TYPE_CHECKING:
 class MoteurCalculGPU:
     nom = "GPU"
 
+    def __init__(self) -> None:
+        raise NotImplementedError("moteur GPU pas encore réalisé (issue #10)")
+
     def calculer_masque(self, image: np.ndarray) -> tuple[np.ndarray, float, bool]:
         raise NotImplementedError
 

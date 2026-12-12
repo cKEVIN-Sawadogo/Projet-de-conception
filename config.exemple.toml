@@ -6,7 +6,7 @@ source = "http"                    # "http" (caméra) ou "fichiers" (séquence e
 dossier_sequence = "sequences/demo"
 adresse_camera = "http://192.168.1.64/ISAPI/Streaming/channels/101/picture"
 nom_camera = "Camera du laboratoire"
-cadence = 1.0                      # images par seconde, de 0,6 à 1 (EF-02, limite de la caméra du labo)
+cadence = 1.0                      # images par seconde, de 0,6 à 2 (EF-02)
 
 [detection]
 mode = "gaussienne"                # "gaussienne" ou "simple"

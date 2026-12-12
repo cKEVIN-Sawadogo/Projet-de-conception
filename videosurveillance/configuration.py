@@ -8,6 +8,7 @@ viennent de la spécification v1.2 ou sont des valeurs de conception proposées.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import tempfile
 import tomllib
@@ -216,7 +217,8 @@ def _est_entier(valeur: Any) -> bool:
 
 
 def _est_nombre(valeur: Any) -> bool:
-    return isinstance(valeur, int | float) and not isinstance(valeur, bool)
+    """Nombre fini : nan et l'infini, que float() accepte, sont refusés."""
+    return isinstance(valeur, int | float) and not isinstance(valeur, bool) and math.isfinite(valeur)
 
 
 def _en_francais(nombre: float) -> str:

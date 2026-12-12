@@ -400,3 +400,10 @@ def test_serveur_smtp_invalide(serveur):
 
 def test_smtp_par_defaut():
     assert (Configuration().serveur_smtp, Configuration().port_smtp) == ("smtp.gmail.com", 465)
+
+
+def test_tau_nan_ou_infini_refuse():
+    for valeur in (float("nan"), float("inf"), float("-inf")):
+        assert [e.champ for e in valider({"detection": {"tau_s": valeur}}, exiger_destinataire=False)] == [
+            "detection.tau_s"
+        ]

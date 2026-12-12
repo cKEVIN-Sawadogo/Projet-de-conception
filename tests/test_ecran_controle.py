@@ -58,6 +58,9 @@ class FauxOrchestrateur:
     def etat(self):
         return self.etat_courant
 
+    def appliquer_configuration(self, donnees):
+        return []
+
 
 def trame(numero=1, forme=(480, 640, 3)):
     return TrameImage(numero, HEURE, np.full(forme, 100, np.uint8))
@@ -109,7 +112,7 @@ def test_etat_des_boutons(racine):
     orchestrateur.etat_courant = EtatSysteme(arret_en_cours=True)
     vue.rafraichir()
     assert etats() == ("disabled", "disabled")
-    assert str(vue.bouton_configuration["state"]) == "disabled"
+    assert str(vue.bouton_configuration["state"]) == "normal"
 
 
 def test_zones_dessinees(racine):
@@ -225,3 +228,29 @@ def test_ligne_type_entierement_visible(racine):
     # Tk donne à une Listbox de n caractères la largeur de n fois le caractère « 0 » de sa police.
     police = tkfont.Font(root=racine, font=vue.liste_journal.cget("font"))
     assert police.measure(texte) <= int(vue.liste_journal.cget("width")) * police.measure("0")
+
+
+def fenetres_configuration(racine):
+    return [f for f in racine.winfo_children() if isinstance(f, tk.Toplevel)]
+
+
+def test_bouton_configuration_ouvre_une_seule_fenetre(racine):
+    vue, _ = ecran(racine)
+    vue.bouton_configuration.invoke()
+    vue.ecran_configuration.fenetre.withdraw()
+    vue.bouton_configuration.invoke()
+    assert len(fenetres_configuration(racine)) == 1
+    vue.ecran_configuration.bouton_annuler.invoke()
+    assert vue.ecran_configuration is None
+    assert fenetres_configuration(racine) == []
+
+
+def test_configuration_enregistree_ferme_la_fenetre(racine):
+    vue, _ = ecran(racine)
+    vue.bouton_configuration.invoke()
+    vue.ecran_configuration.fenetre.withdraw()
+    vue.ecran_configuration.bouton_enregistrer.invoke()
+    assert vue.ecran_configuration is None
+    vue.bouton_configuration.invoke()
+    assert len(fenetres_configuration(racine)) == 1
+    vue.ecran_configuration.annuler()

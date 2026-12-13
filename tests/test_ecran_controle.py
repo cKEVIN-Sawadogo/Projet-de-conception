@@ -30,8 +30,10 @@ def racine(fenetre_tk):
 
 
 class Ecran(EcranControle):
+    """Écran dont l'horloge est fixée au jour de HEURE : les textes du journal ne dépendent pas du jour du test."""
+
     def __init__(self, *args):
-        super().__init__(*args)
+        super().__init__(*args, maintenant=lambda: HEURE.replace(hour=15))
         ECRANS.append(self)
 
 

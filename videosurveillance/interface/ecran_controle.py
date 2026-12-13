@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import tkinter as tk
+from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -34,8 +35,11 @@ GRIS_IMAGE = "#dddddd"
 
 
 class EcranControle:
-    def __init__(self, parent: tk.Misc, orchestrateur: Orchestrateur) -> None:
+    def __init__(
+        self, parent: tk.Misc, orchestrateur: Orchestrateur, *, maintenant: Callable[[], datetime] = datetime.now
+    ) -> None:
         self.parent = parent
+        self._maintenant = maintenant  # injectée par les tests : la date affichée dépend du jour courant
         self.orchestrateur = orchestrateur
         self.conversions = 0
         self._rappel: str | None = None
@@ -113,7 +117,7 @@ class EcranControle:
         self._afficher_image(etat)
         self._afficher_zones(etat)
         self.etiquette_etat.configure(text="\n".join(lignes_etat(etat)))
-        lignes = lignes_journal(etat.journal, etat.changements_camera, datetime.now())
+        lignes = lignes_journal(etat.journal, etat.changements_camera, self._maintenant())
         if lignes != self._lignes_affichees:  # évite de perdre le défilement de la liste à chaque rappel
             self.liste_journal.delete(0, "end")
             self.liste_journal.insert("end", *lignes)

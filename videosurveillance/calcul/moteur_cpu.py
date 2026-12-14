@@ -51,6 +51,8 @@ Q_ALPHA = 16  # virgule fixe des taux d'apprentissage
 SIGMA_INITIAL = 6  # 2,5 x 6 = 15 : seuil initial égal au plancher
 VAR_INITIALE = SIGMA_INITIAL**2 << Q
 SEUIL_MIN, SEUIL_MAX, SEUIL_SIMPLE_DEFAUT = 15, 40, 25
+K_SIGMA = 2.5  # pixel en mouvement si |d| > k sigma, borné entre SEUIL_MIN et SEUIL_MAX
+COEF_SEUIL = round(K_SIGMA**2 * (1 << Q))  # k² en Q8 : var (Q8) x 1600 = 6,25 var en Q16
 FRACTION_MAX = 0.40  # garde des 40 % (EF-08)
 DIVISEUR_MOUVEMENT = 10  # alpha des pixels en mouvement = alpha / 10
 
@@ -138,6 +140,16 @@ def masque_exclusion(
         y0, y1 = (y * hauteur) // h_img, -((-(y + h_zone) * hauteur) // h_img)
         masque[max(0, y0) : min(hauteur, y1), max(0, x0) : min(largeur, x1)] = 1
     return masque
+
+
+def alpha(p: ParametresDetection) -> float:
+    """alpha = intervalle / tau (2.6) : 0,05 à 1 image par seconde avec tau = 20 s."""
+    return min(1.0, (1.0 / p.cadence) / p.tau_s)
+
+
+def images_apprentissage(p: ParametresDetection) -> int:
+    """L'apprentissage dure tau : 20 images à 1 image par seconde."""
+    return max(1, math.ceil(p.tau_s * p.cadence))
 
 
 def taux_q16(alpha: float) -> int:
@@ -230,28 +242,21 @@ class MoteurCalculCPU:
     def _seuil_carre(self) -> np.ndarray | int:
         if self._p.mode == "simple":
             return int(self._p.seuil_fixe) ** 2 << (2 * Q)
-        # 6,25 x var (Q8) en Q16 = var x 1600, borné entre 15² et 40² en Q16
-        return np.clip(self._var * 1600, SEUIL_MIN**2 << (2 * Q), SEUIL_MAX**2 << (2 * Q))
-
-    def _alpha(self) -> float:
-        intervalle = 1.0 / self._p.cadence
-        return min(1.0, intervalle / self._p.tau_s)
-
-    def _images_apprentissage(self) -> int:
-        return max(1, math.ceil(self._p.tau_s * self._p.cadence))
+        # k² x var en Q16, borné entre SEUIL_MIN² et SEUIL_MAX² (constantes lues à l'appel, pour le balayage)
+        return np.clip(self._var * COEF_SEUIL, SEUIL_MIN**2 << (2 * Q), SEUIL_MAX**2 << (2 * Q))
 
     def _en_apprentissage(self) -> bool:
-        return self._vues < self._images_apprentissage()
+        return self._vues < images_apprentissage(self._p)
 
     def _mettre_a_jour(self, d: np.ndarray, masque: np.ndarray, apprentissage: bool) -> None:
-        alpha = taux_q16(self._alpha())
+        taux_calme = taux_q16(alpha(self._p))
         if apprentissage:
-            alpha = max(alpha, taux_q16(1.0 / (self._vues + 1)))  # moyenne cumulée au début
+            taux_calme = max(taux_calme, taux_q16(1.0 / (self._vues + 1)))  # moyenne cumulée au début
         calme = masque == 0
-        alpha_mvt = taux_q16(self._alpha() / DIVISEUR_MOUVEMENT)
-        taux = np.where(calme, alpha, alpha_mvt)
+        alpha_mvt = taux_q16(alpha(self._p) / DIVISEUR_MOUVEMENT)
+        taux = np.where(calme, taux_calme, alpha_mvt)
         self._mu = self._mu + _arrondi_q16(taux * d)
         d2_q8 = (d * d) >> Q
-        nouvelle_var = self._var + _arrondi_q16(alpha * (d2_q8 - self._var))
+        nouvelle_var = self._var + _arrondi_q16(taux_calme * (d2_q8 - self._var))
         self._var = np.where(calme, nouvelle_var, self._var)  # variance inchangée sur le mouvement
         self._vues += 1

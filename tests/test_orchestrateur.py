@@ -13,6 +13,7 @@ import pytest
 
 from tests import doublures
 from tests.doublures import banc
+from tests.integration import composants_prets
 from videosurveillance.acquisition import SourceImagesFichiers, SourceImagesHTTP
 from videosurveillance.alertes import NotificateurCourriel, NotificateurSMS
 from videosurveillance.configuration import Configuration, Secrets, depuis_dict, vers_dict
@@ -591,18 +592,6 @@ def _sequence(dossier):
         gris = image.astype(np.uint8)
         Image.fromarray(np.repeat(gris[:, :, None], 3, axis=2)).save(dossier / f"{i:03d}.jpg")
     return dossier
-
-
-def composants_prets():
-    from videosurveillance.calcul.moteur_cpu import MoteurCalculCPU
-    from videosurveillance.detection import DetecteurEvenements
-
-    try:
-        DetecteurEvenements(2, 0.0, time.monotonic).reinitialiser()
-        MoteurCalculCPU().reinitialiser()
-    except NotImplementedError:
-        return False
-    return True
 
 
 def _configuration_sequence(tmp_path, **autres):

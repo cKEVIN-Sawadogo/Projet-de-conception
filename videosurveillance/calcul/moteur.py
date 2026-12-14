@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     import numpy as np
 
     from videosurveillance.configuration import ParametresDetection
+
+journal = logging.getLogger(__name__)
 
 
 class MoteurCalcul(Protocol):
@@ -25,5 +28,18 @@ class MoteurCalcul(Protocol):
 
 
 def choisir_moteur(preference: str) -> MoteurCalcul:
-    """Essaie le GPU si demandé, puis se replie sur le CPU en journalisant le moteur retenu."""
-    raise NotImplementedError
+    """Essaie le GPU si demandé, puis se replie sur le CPU en journalisant le moteur retenu (EF-19, CU2 2a)."""
+    from videosurveillance.calcul.moteur_cpu import MoteurCalculCPU
+
+    if preference == "gpu":
+        try:
+            from videosurveillance.calcul.moteur_gpu import MoteurCalculGPU  # pyopencl importé à l'intérieur
+
+            moteur = MoteurCalculGPU()
+            journal.info("moteur de calcul : GPU (%s)", getattr(moteur, "description", "OpenCL"))
+            return moteur
+        except Exception as erreur:  # pilote absent, noyaux non compilés, module manquant
+            journal.warning("GPU indisponible (%s : %s) : repli sur le CPU", type(erreur).__name__, erreur)
+    moteur = MoteurCalculCPU()
+    journal.info("moteur de calcul : CPU")
+    return moteur

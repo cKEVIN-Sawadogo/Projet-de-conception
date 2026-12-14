@@ -272,6 +272,7 @@ def test_spawn_demarrer_rapide(tmp_path):
 
 # CU4, retours d'envoi, purge et état
 
+
 def traiter(b, *valeurs):
     """Fait passer une image par valeur dans tout le CU4, une à la fois."""
     for numero, valeur in enumerate(valeurs, start=len(trames_envoyees(b)) + 1):
@@ -440,6 +441,7 @@ def test_retours_lus_surveillance_arretee(tmp_path):
 
 # Configuration, test d'alerte et fermeture
 
+
 def donnees(**surcharges):
     """Dictionnaire de l'écran de configuration ; surcharges au format table__cle=valeur."""
     valeurs = vers_dict(Configuration(destinataires_courriel=("a@b.ca",)))
@@ -559,6 +561,7 @@ def test_fermer_termine_processus_muet(tmp_path):
 
 # Bout en bout et ENF-P4
 
+
 class SourceChronometree:
     """Enveloppe une source réelle et note l'heure de lecture de chaque trame, par horodatage."""
 
@@ -576,11 +579,18 @@ class SourceChronometree:
 
 
 def _sequence(dossier):
+    """Fond fixe pendant l'apprentissage, puis un objet qui traverse la scène (une vraie scène, pas EF-08)."""
     from PIL import Image
 
     dossier.mkdir()
-    for nom, valeur in (("1.jpg", 0), ("2.jpg", 120), ("3.jpg", 140)):
-        Image.fromarray(np.full((480, 640, 3), valeur, np.uint8)).save(dossier / nom)
+    alea = np.random.default_rng(311)
+    for i in range(20):
+        image = np.clip(100 + alea.normal(0, 2, (480, 640)), 0, 255)
+        if i >= 12:
+            x = 100 + 40 * (i - 12)
+            image[200:280, x : x + 60] = 180
+        gris = image.astype(np.uint8)
+        Image.fromarray(np.repeat(gris[:, :, None], 3, axis=2)).save(dossier / f"{i:03d}.jpg")
     return dossier
 
 
@@ -588,6 +598,7 @@ def _configuration_sequence(tmp_path, **autres):
     dossier = _sequence(tmp_path / "sequence")
     valeurs = vers_dict(Configuration(source="fichiers", dossier_sequence=str(dossier), **autres))
     valeurs["camera"]["cadence"] = 2.0
+    valeurs["detection"]["tau_s"] = 5.0  # apprentissage de 10 images au lieu de 40
     return depuis_dict(valeurs)
 
 
@@ -674,6 +685,7 @@ def test_operations_rapides(tmp_path):
 
 # Corrections de la relecture finale
 
+
 def test_resultat_tardif_apres_perte(tmp_path):
     b = banc(tmp_path, cible_calcul=doublures.cible_muette)
     b.orchestrateur.demarrer()
@@ -756,6 +768,7 @@ def test_interpreteur_sort_apres_fermer(tmp_path):
 
 
 # Changements d'état de la caméra (issue #11)
+
 
 class Heures:
     """Donne 14:00:00, 14:00:01, ... à chaque appel."""

@@ -132,8 +132,8 @@ def construire(
             "creer_journal": lambda *args: journal,
             "configurer_journal": lambda file_journal: doublures.FauxEcouteur(),
         }
-    # Cadence la plus haute permise (EF-02) et apprentissage court (tau_s x cadence = 4 images) :
-    # les tests attendent moins longtemps.
+    # Cadence accélérée (2 images/s, au-delà de la borne de 1 image/s que l'interface impose, EF-02) et
+    # apprentissage court (tau_s x cadence = 4 images) : les tests attendent moins longtemps.
     configuration = replace(configuration, detection=replace(configuration.detection, cadence=2.0, tau_s=2.0))
     options |= surcharges
     orchestrateur = Orchestrateur(configuration, Secrets(), dossier / "config.toml", **options)

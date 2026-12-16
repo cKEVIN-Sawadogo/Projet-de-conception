@@ -26,7 +26,7 @@ TAILLE_IMAGE = (640, 480)
 """Taille maximale des images reçues : l'Acquisition réduit les images plus grandes."""
 
 REGLES_BORNES: dict[str, tuple[Literal["entier", "nombre"], float, float]] = {
-    "camera.cadence": ("nombre", 0.6, 2.0),
+    "camera.cadence": ("nombre", 0.6, 1.0),
     "detection.n_images": ("entier", 1, 5),
     "detection.seuil_fixe": ("entier", 1, 255),
     "detection.aire_minimale": ("entier", 1, TAILLE_IMAGE[0] * TAILLE_IMAGE[1]),

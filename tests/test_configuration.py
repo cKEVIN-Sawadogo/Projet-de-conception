@@ -69,8 +69,9 @@ def _champs_fautifs(donnees, **options):
 BORNES = [
     ("camera.cadence", 0.59, False),
     ("camera.cadence", 0.6, True),
-    ("camera.cadence", 2, True),
-    ("camera.cadence", 2.01, False),
+    ("camera.cadence", 1, True),
+    ("camera.cadence", 1.01, False),
+    ("camera.cadence", 2, False),
     ("detection.n_images", 0, False),
     ("detection.n_images", 1, True),
     ("detection.n_images", 5, True),
@@ -179,7 +180,7 @@ def test_table_invalide():
 
 def test_messages_lisibles():
     erreur = valider(_donnees(**{"camera.cadence": 5}))[0]
-    assert "0,6" in erreur.message and "2" in erreur.message
+    assert "0,6" in erreur.message and "1." in erreur.message
 
 
 # Lecture de config.toml
@@ -229,16 +230,16 @@ def test_table_qui_nest_pas_une_table(tmp_path, caplog):
 
 
 def test_cle_inconnue(tmp_path, caplog):
-    c = charger_configuration(_ecrire(tmp_path, "[camera]\ncadence = 1.5\ninconnue = 1\n"))
-    assert c.detection.cadence == 1.5
+    c = charger_configuration(_ecrire(tmp_path, "[camera]\ncadence = 0.8\ninconnue = 1\n"))
+    assert c.detection.cadence == 0.8
     assert len([r for r in caplog.records if r.levelno == logging.WARNING]) == 1
     assert not _erreurs_journalisees(caplog)
 
 
 def test_fichier_partiel(tmp_path):
-    c = charger_configuration(_ecrire(tmp_path, "[camera]\ncadence = 1.5\n"))
+    c = charger_configuration(_ecrire(tmp_path, "[camera]\ncadence = 0.8\n"))
     attendu = Configuration()
-    assert c.detection.cadence == 1.5
+    assert c.detection.cadence == 0.8
     assert c.detection.aire_minimale == attendu.detection.aire_minimale
     assert (c.source, c.n_images, c.refroidissement_s) == (attendu.source, attendu.n_images, attendu.refroidissement_s)
 
@@ -267,7 +268,7 @@ def test_detection_n_images_et_moteur_au_premier_niveau(tmp_path):
 def test_relecture_identique(tmp_path):
     c = Configuration(
         nom_camera="Caméra du labo",
-        detection=ParametresDetection(cadence=1.5, zones_exclues=((10, 10, 50, 50),)),
+        detection=ParametresDetection(cadence=0.8, zones_exclues=((10, 10, 50, 50),)),
         destinataires_courriel=("op@exemple.ca",),
         sms_actif=True,
         destinataires_sms=("+15145550000",),
@@ -372,8 +373,8 @@ def test_champs_texte(champ):
 
 def test_config_avec_bom(tmp_path):
     chemin = tmp_path / "config.toml"
-    chemin.write_bytes("﻿[camera]\ncadence = 1.5\n".encode())
-    assert charger_configuration(chemin).detection.cadence == 1.5
+    chemin.write_bytes("﻿[camera]\ncadence = 0.8\n".encode())
+    assert charger_configuration(chemin).detection.cadence == 0.8
 
 
 def test_config_en_ansi(tmp_path, caplog):

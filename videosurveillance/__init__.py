@@ -5,4 +5,4 @@ La structure suit le document « Détermination des composantes » v1.1
 processus principal et le processus CALCUL.
 """
 
-__version__ = "0.0.1"
+__version__ = "1.0.0"

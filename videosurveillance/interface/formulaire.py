@@ -39,7 +39,7 @@ CHAMPS = (
     Champ("camera.adresse_camera", "Adresse (URL) de la caméra", "texte"),
     Champ("camera.dossier_sequence", "Dossier de la séquence enregistrée", "texte"),
     Champ("camera.nom_camera", "Nom de la caméra (30 caractères au plus)", "texte"),
-    Champ("camera.cadence", "Cadence d'acquisition (images/s), de 0,6 à 2", "nombre"),
+    Champ("camera.cadence", "Cadence d'acquisition (images/s), de 0,6 à 1", "nombre"),
     Champ("detection.mode", "Mode de détection", "choix", (("gaussienne", "Gaussienne"), ("simple", "Simple"))),
     Champ("detection.seuil_fixe", "Seuil en mode simple, de 1 à 255", "entier"),
     Champ("detection.aire_minimale", "Aire minimale (pixels)", "entier"),

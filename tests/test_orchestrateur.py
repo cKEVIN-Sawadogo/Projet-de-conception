@@ -466,13 +466,13 @@ def test_configuration_valide_active(tmp_path):
     b = banc(tmp_path)
     b.orchestrateur.demarrer()
     nouvelles = donnees(
-        camera__cadence=2.0, detection__n_images=3, alertes__refroidissement_s=120.0, alertes__conservation_jours=14
+        camera__cadence=0.8, detection__n_images=3, alertes__refroidissement_s=120.0, alertes__conservation_jours=14
     )
     assert b.orchestrateur.appliquer_configuration(nouvelles) == []
     cycler_jusqua(b, lambda: doublures.RECUS)
     assert doublures.RECUS[0].configuration.n_images == 3
     assert b.detecteur.parametres == [(3, 120.0)]
-    assert b.fil.cadence == 2.0
+    assert b.fil.cadence == 0.8
     assert b.journal.conservation_jours == 14
 
 

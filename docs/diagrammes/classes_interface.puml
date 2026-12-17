@@ -1,0 +1,92 @@
+@startuml classes_interface
+!include style.iuml
+skinparam classAttributeIconSize 0
+skinparam ranksep 40
+skinparam nodesep 40
+hide empty members
+' Diagramme généré depuis le code par generer_classes.py : noms et signatures exacts.
+' + public, - privé ; <<Protocol>> interface structurelle (typing.Protocol).
+class EcranControle {
+  +parent : tk.Misc
+  +orchestrateur : Orchestrateur
+  +conversions : int
+  -_rappel : str | None
+  -_ferme : bool
+  -_trame_affichee : Any
+  -_photo : ImageTk.PhotoImage | None
+  -_lignes_affichees : list[str]
+  +ecran_configuration : EcranConfiguration | None
+  +EcranControle(parent: tk.Misc, orchestrateur: Orchestrateur) <<create>>
+  +rafraichir()
+  +fermer()
+  -_afficher(etat: EtatSysteme)
+  +ouvrir_configuration()
+  -_afficher_zones(etat: EtatSysteme)
+}
+
+class EcranConfiguration {
+  +orchestrateur : Orchestrateur
+  -_a_la_fermeture : Callable[[], None]
+  +fenetre : Toplevel
+  +widgets : dict[str, Any]
+  +etiquettes_erreur : dict[str, tk.Label]
+  -_cases : dict[str, tk.BooleanVar]
+  -_cadres : dict[str, tk.Frame]
+  +EcranConfiguration(parent, orchestrateur, a_la_fermeture) <<create>>
+  +valeurs() : dict[str, Any]
+  +enregistrer()
+  -_afficher_erreurs(par_champ: dict[str, str], generales: list[str])
+  +annuler()
+  +valeurs_par_defaut()
+  +saisir_le_focus()
+}
+
+class TraceurZones {
+  -_zones : list[list[int]]
+  -_depart : tuple[int, int] | None
+  -_photo : ImageTk.PhotoImage | None
+  +canvas : Canvas
+  +bouton_effacer : Button
+  +erreur : Label
+  +TraceurZones(parent: tk.Misc, trame: TrameImage | None) <<create>>
+  +zones() : list[list[int]]
+  +definir(zones: Any)
+  +effacer()
+  +afficher_erreur(texte: str)
+  -_redessiner()
+  -_rogner(x: int, y: int) : tuple[int, int]
+}
+
+class Champ <<dataclass>> {
+  +chemin : str
+  +libelle : str
+  +genre : str
+  +choix : tuple[tuple[Any, str], ...]
+  +onglet() : str {property}
+}
+
+class "formulaire" as mod_formulaire <<module>> {
+  +vers_textes(donnees: dict[str, Any]) : dict[str, Any]
+  +depuis_textes(textes: dict[str, Any], zones: list[list[int]]) : dict[str, dict[str, Any]]
+  +erreurs_par_champ(erreurs: list[ErreurChamp]) : tuple[dict[str, str], list[str]]
+}
+
+class "textes" as mod_textes <<module>> {
+  +lignes_etat(etat: EtatSysteme) : list[str]
+  +lignes_journal(lignes, changements, maintenant) : list[str]
+  +texte_barre(etat: EtatSysteme) : str
+}
+
+class Orchestrateur <<autre composant>>
+
+class Frame <<tkinter>>
+
+EcranControle --> Orchestrateur : rafraichir() lit etat()
+EcranControle ..> EcranConfiguration : <<create>>
+EcranConfiguration --> Orchestrateur : appliquer_configuration()
+EcranConfiguration *-- TraceurZones
+TraceurZones -up-|> Frame
+EcranConfiguration ..> mod_formulaire : vers_textes, depuis_textes
+EcranControle ..> mod_textes : lignes_etat, lignes_journal
+mod_formulaire ..> Champ
+@enduml

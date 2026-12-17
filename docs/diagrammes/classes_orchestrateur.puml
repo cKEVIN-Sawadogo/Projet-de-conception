@@ -1,0 +1,91 @@
+@startuml classes_orchestrateur
+!include style.iuml
+skinparam classAttributeIconSize 0
+skinparam ranksep 40
+skinparam nodesep 40
+hide empty members
+' Diagramme généré depuis le code par generer_classes.py : noms et signatures exacts.
+' + public, - privé ; <<Protocol>> interface structurelle (typing.Protocol).
+left to right direction
+class ChangementCamera <<dataclass>> {
+  +horodatage : datetime
+  +etat : EtatCamera
+}
+
+class EtatSysteme <<dataclass>> {
+  +etat_camera : EtatCamera | None
+  +derniere_trame : TrameImage | None
+  +zones : tuple[Zone, ...]
+  +moteur : str
+  +journal : tuple[LigneJournal, ...]
+  +message : str
+  +active : bool
+  +envois : tuple[ResultatEnvoi, ...]
+  +configuration : Configuration | None
+  +changements_camera : tuple[ChangementCamera, ...]
+  +arret_en_cours : bool
+}
+
+class Orchestrateur {
+  +configuration : Configuration
+  +chemin_configuration : Path
+  +dossier_donnees : Path
+  -… (42 attributs privés : état, files, fabriques)
+  +Orchestrateur(configuration, secrets, chemin_configuration, dossier_donnees, … (11 paramètres injectés)) <<create>>
+  +arret_en_cours() : bool {property}
+  +demarrer()
+  +arreter()
+  +appliquer_configuration(configuration: dict[str, Any]) : list[ErreurChamp]
+  +tester_alerte()
+  +fermer()
+  +cycle()
+  -_lire_trames()
+  -_lire_resultats()
+  -_traiter_resultat(resultat: ResultatDetection, trame: TrameImage)
+  -_lire_retours()
+  -_purger()
+  -_verifier_perte()
+  -_envoyer_trame()
+  -_suivre_arret()
+  +etat() : EtatSysteme
+}
+
+class "orchestrateur" as mod_orchestrateur <<module>> {
+  +PERIODE_CYCLE_S {static}
+  +DELAI_RESULTAT_S {static}
+  +DELAI_ARRET_S {static}
+  +PERIODE_PURGE_S {static}
+  +creer_source(configuration: Configuration, secrets: Secrets) : SourceImages
+  +creer_notificateurs(configuration: Configuration, secrets: Secrets) : list[Notificateur]
+}
+
+class FilAcquisition <<autre composant>>
+
+class ServiceAlertes <<autre composant>>
+
+class DetecteurEvenements <<autre composant>>
+
+class JournalEvenements <<autre composant>>
+
+class Configuration <<autre composant>>
+
+class Secrets <<autre composant>>
+
+class "boucle_calcul" as bc <<processus CALCUL>>
+
+class SourceImages <<Protocol>>
+
+class Notificateur <<Protocol>>
+
+Orchestrateur *-- DetecteurEvenements
+Orchestrateur *-- JournalEvenements
+Orchestrateur *-- ServiceAlertes
+Orchestrateur *-- FilAcquisition
+Orchestrateur ..> bc : Process(target=boucle_calcul)
+Orchestrateur --> Configuration
+Orchestrateur --> Secrets
+Orchestrateur ..> EtatSysteme : <<create>>
+EtatSysteme *-- ChangementCamera
+mod_orchestrateur ..> SourceImages : creer_source
+mod_orchestrateur ..> Notificateur : creer_notificateurs
+@enduml

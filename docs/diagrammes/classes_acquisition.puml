@@ -1,0 +1,82 @@
+@startuml classes_acquisition
+!include style.iuml
+skinparam classAttributeIconSize 0
+skinparam ranksep 40
+skinparam nodesep 40
+hide empty members
+' Diagramme généré depuis le code par generer_classes.py : noms et signatures exacts.
+' + public, - privé ; <<Protocol>> interface structurelle (typing.Protocol).
+left to right direction
+class ErreurAcquisition <<exception>> {
+}
+
+class SourceImages <<Protocol>> {
+  +lire() : TrameImage
+  +fermer()
+}
+
+class SourceImagesHTTP {
+  +adresse : str
+  -_secrets : Secrets
+  -_delais : tuple[float, float]
+  -_taille_max : tuple[int, int]
+  -_session : Session
+  -_auth : AuthBase | None
+  -_refuse : bool
+  -_numero : int
+  +SourceImagesHTTP(adresse, secrets, delais, taille_max) <<create>>
+  +lire() : TrameImage
+  +fermer()
+}
+
+class SourceImagesFichiers {
+  +dossier : Path
+  -_taille_max : tuple[int, int]
+  -_fichiers : list[Path] | None
+  -_indice : int
+  -_numero : int
+  +SourceImagesFichiers(dossier: Path, taille_max: tuple[int, int] | None) <<create>>
+  -_liste() : list[Path]
+  +lire() : TrameImage
+  +fermer()
+}
+
+class FilAcquisition <<Thread>> {
+  +source : SourceImages
+  +cadence : float
+  +file_trames : queue.Queue
+  +arret : Event
+  -_horloge : Callable[[], float]
+  -_attendre
+  -_etat : str | None
+  +FilAcquisition(source, cadence, file_trames, horloge, … (1 paramètres injectés)) <<create>>
+  +run()
+  -_changer_etat(etat: str)
+  +deposer_trame(trame: TrameImage)
+  +deposer_etat(etat: EtatAcquisition) : bool
+}
+
+class "acquisition" as mod_acquisition <<module>> {
+  +DELAI_CONNEXION_S {static}
+  +DELAI_LECTURE_S {static}
+  +ECHECS_AVANT_HORS_LIGNE {static}
+  +DELAIS_REPRISE_S {static}
+  +TAILLE_MAX {static}
+  +schemas_authentification(entete: str) : list[str]
+  +choisir_auth(schemas: list[str], utilisateur: str, mot_de_passe: str) : AuthBase | None
+  +decoder_jpeg(contenu: bytes, taille_max: tuple[int, int] | None) : np.ndarray
+}
+
+class TrameImage <<dataclass>> <<autre composant>>
+
+class Secrets <<dataclass>> <<autre composant>>
+
+SourceImagesHTTP ..|> SourceImages
+SourceImagesFichiers ..|> SourceImages
+FilAcquisition o-- SourceImages
+SourceImages ..> TrameImage : <<create>>
+SourceImagesHTTP --> Secrets
+SourceImagesHTTP ..> mod_acquisition : decoder_jpeg, choisir_auth
+SourceImagesFichiers ..> mod_acquisition : decoder_jpeg
+SourceImagesHTTP ..> ErreurAcquisition : lève
+@enduml

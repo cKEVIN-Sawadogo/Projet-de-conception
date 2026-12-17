@@ -17,7 +17,7 @@ Person(operateur, "Opérateur", "Démarre et arrête la surveillance, règle la 
 System(systeme, "Système de vidéosurveillance", "Application Python sur un poste Windows")
 System_Ext(opencl, "Pilote OpenCL du GPU", "GPU intégré Intel Iris Xe")
 
-System_Ext(camera_labo, "Caméra IP du labo", "Hikvision, réseau local du labo, instantané HTTP protégé")
+System_Ext(camera_labo, "Caméra IP du labo", "Hikvision DS-2CD2035FWD-I, Wi-Fi interne sans Internet, 2048 x 1536")
 System_Ext(camera_axis, "Caméra Axis (secondaire)", "Caméra publique, instantané HTTP JPEG")
 SystemDb_Ext(sequence, "Séquence d'images enregistrées", "Fichiers relus en secours")
 
@@ -27,7 +27,7 @@ System_Ext(twilio, "API de Twilio", "SMS facultatif, sans image")
 
 Rel_D(operateur, systeme, "Commande et configure")
 Rel_L(systeme, camera_axis, "Lit l'instantané", "HTTP")
-Rel_U(systeme, camera_labo, "Lit l'instantané", "HTTP")
+Rel_U(systeme, camera_labo, "Lit l'instantané", "HTTP, ISAPI, Digest")
 Rel_D(systeme, sequence, "Lit les images")
 Rel_U(systeme, gmail, "Envoie le courriel", "SMTP, TLS (port 465) ou STARTTLS (port 587)")
 Rel_D(systeme, twilio, "Envoie le SMS", "HTTPS")

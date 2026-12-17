@@ -78,7 +78,7 @@ qjournal -up-> journal
 ' Appels directs dans le fil Tkinter (opération principale)
 ' Espaces après « demarrer » : l'étiquette se place à gauche du trait vertical au lieu d'être coupée par lui.
 gui .down.> orch : "demarrer                "
-orch .down.> conf : charger_configuration
+orch .down.> conf : "valider\nenregistrer_configuration"
 orch .down.> det : soumettre
 orch .down.> journal : enregistrer
 

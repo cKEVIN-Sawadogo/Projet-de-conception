@@ -1,0 +1,27 @@
+@startuml etats_detecteur
+!include style.iuml
+hide empty description
+skinparam stateBackgroundColor #FFFFFF
+skinparam stateBorderColor #404040
+left to right direction
+' DetecteurEvenements.soumettre : confirmation sur N images (EF-06) et refroidissement (EF-11).
+
+[*] --> Calme
+state "Calme\ncompteur = 0" as Calme
+state "Mouvement en cours\ncompteur = 1 à N - 1" as Encours
+state "Confirmé\ncompteur remis à 0" as Confirme
+
+Calme --> Encours : zone
+Encours --> Encours : zone
+Encours --> Calme : aucune zone\nou reinitialiser()
+Encours --> Confirme : N-ième image\navec zone
+Confirme --> Calme
+
+note bottom of Confirme
+  DecisionEvenement(confirme vrai, envoyer) :
+  envoyer vrai si refroidissement écoulé
+  (instant de l'alerte retenu) ;
+  sinon faux : CU4, 5a, journal seulement.
+  Avec N = 1, une seule image avec zone suffit.
+end note
+@enduml

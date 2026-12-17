@@ -1,0 +1,31 @@
+@startuml activite_configuration
+!include style.iuml
+skinparam activityBackgroundColor #FFFFFF
+skinparam activityBorderColor #404040
+skinparam swimlaneBorderColor #404040
+' Modification de la configuration pendant ou hors surveillance (CU1), sans redémarrage.
+
+|EcranConfiguration|
+start
+:Valeurs saisies (formulaire et TraceurZones);
+:Orchestrateur.appliquer_configuration(valeurs);
+|Orchestrateur|
+:valider(valeurs);
+if (Erreurs ?) then (oui)
+  |EcranConfiguration|
+  :Afficher chaque ErreurChamp\nà côté de son champ;
+  stop
+endif
+|Orchestrateur|
+:depuis_dict(valeurs);
+:enregistrer_configuration\n(config.toml, fichier temporaire puis remplacement);
+:Notificateurs recréés ;\nconservation du journal mise à jour;
+if (Surveillance active ?) then (oui)
+  :MiseAJourConfig dans file_calcul\n(appliquée entre deux images);
+  :DetecteurEvenements.appliquer_parametres;
+  :FilAcquisition.cadence;
+endif
+|EcranConfiguration|
+:Liste vide : fermer l'écran;
+stop
+@enduml

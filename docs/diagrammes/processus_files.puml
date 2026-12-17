@@ -1,0 +1,44 @@
+@startuml processus_files
+!include style.iuml
+skinparam ranksep 45
+skinparam nodesep 45
+
+' Vue des processus et de la concurrence : deux processus, quatre fils dans le
+' processus principal, six files. Chaque file porte son type et sa borne.
+' Flèche pleine : dépôt ou retrait dans une file ; pointillé : appel direct.
+
+node "Processus principal (python -m videosurveillance)" <<processus>> as pp {
+  rectangle "Fil d'acquisition\n<size:10>FilAcquisition.run</size>\n<size:10>cadence, 3 échecs, délai croissant</size>" <<fil>> as fa
+  rectangle "Fil Tkinter\n<size:10>root.after : Orchestrateur.cycle</size>\n<size:10>EcranControle, DetecteurEvenements, JournalEvenements</size>" <<fil>> as ft
+  rectangle "Fil d'alertes\n<size:10>ServiceAlertes.run</size>\n<size:10>jusqu'à 3 essais par canal</size>" <<fil>> as fal
+  rectangle "Fil du QueueListener\n<size:10>seul écrivain de logs/videosurveillance.log</size>" <<fil>> as fql
+  queue "file_trames\n<size:10>queue.Queue, 2 messages</size>" as qt
+  queue "file_alertes\n<size:10>queue.Queue, sans borne</size>" as qa
+  queue "file_retours\n<size:10>queue.Queue, sans borne</size>" as qr
+}
+
+queue "file_calcul\n<size:10>multiprocessing.Queue</size>\n<size:10>au plus 2 TrameImage sans résultat</size>" as qc
+queue "file_resultats\n<size:10>multiprocessing.Queue</size>" as qres
+queue "file_journal\n<size:10>multiprocessing.Queue</size>" as qj
+
+node "Processus CALCUL (mode spawn)" <<processus>> as pc {
+  rectangle "boucle_calcul\n<size:10>AnalyseurImages, MoteurCalculGPU ou MoteurCalculCPU</size>\n<size:10>contexte OpenCL créé ici seulement</size>" <<fil>> as bc
+}
+
+fa -down-> qt : "TrameImage\nEtatAcquisition"
+qt -down-> ft
+ft -right-> qa : Evenement
+qa -right-> fal
+fal -up-> qr : ResultatEnvoi
+qr -left-> ft
+ft -down-> qc : "TrameImage\nMiseAJourConfig\nCommandeArret"
+qc -down-> bc
+bc -up-> qres : "ResultatDetection\nAccuseArret"
+qres -up-> ft
+bc -up-> qj : "enregistrements\n(QueueHandler)"
+ft -down-> qj : "enregistrements\n(QueueHandler)"
+qj -up-> fql
+
+qc -[hidden]right- qres
+qres -[hidden]right- qj
+@enduml

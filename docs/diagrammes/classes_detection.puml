@@ -1,0 +1,34 @@
+@startuml classes_detection
+!include style.iuml
+skinparam classAttributeIconSize 0
+skinparam ranksep 40
+skinparam nodesep 40
+hide empty members
+' Diagramme généré depuis le code par generer_classes.py : noms et signatures exacts.
+' + public, - privé ; <<Protocol>> interface structurelle (typing.Protocol).
+class DetecteurEvenements {
+  +n_images : int
+  +refroidissement_s : float
+  -_horloge : Callable[[], float]
+  -_consecutives : int
+  -_derniere_alerte : float | None
+  +DetecteurEvenements(n_images: int, refroidissement_s: float, horloge: Callable[[], float]) <<create>>
+  +soumettre(resultat: ResultatDetection) : DecisionEvenement
+  +appliquer_parametres(n_images: int, refroidissement_s: float)
+  +reinitialiser()
+}
+
+class "detection" as mod_detection <<module>> {
+  +N_IMAGES_MIN {static}
+  +N_IMAGES_MAX {static}
+  -_verifier(n_images: int, refroidissement_s: float)
+}
+
+class ResultatDetection <<dataclass>> <<autre composant>>
+
+class DecisionEvenement <<dataclass>> <<autre composant>>
+
+DetecteurEvenements ..> ResultatDetection : soumettre(resultat)
+DetecteurEvenements ..> DecisionEvenement : <<create>>
+DetecteurEvenements ..> mod_detection : _verifier
+@enduml

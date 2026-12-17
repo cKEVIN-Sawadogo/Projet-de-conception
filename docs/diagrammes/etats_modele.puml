@@ -1,0 +1,20 @@
+@startuml etats_modele
+!include style.iuml
+hide empty description
+skinparam stateBackgroundColor #FFFFFF
+skinparam stateBorderColor #404040
+' Cycle de vie du modèle d'arrière-plan d'un moteur (MoteurCalculCPU et MoteurCalculGPU).
+
+[*] --> NonInitialise
+state "Non initialisé" as NonInitialise
+state "Apprentissage" as Apprentissage : moins de τ x cadence images vues (20 par défaut)\ntous les pixels mis à jour comme calmes,\nα = max(α, 1 ÷ (vues + 1))\nmasque vide renvoyé
+state "Surveillance" as Surveillance : pixel en mouvement si d² > seuil²\npixels calmes : μ et σ² mis à jour avec α\npixels en mouvement : μ avec α ÷ 10, σ² inchangée
+state "Réinitialisation" as Reinit : modèle recopié sur l'image courante\nmodele_reinitialise vrai, aucune zone
+
+NonInitialise --> Apprentissage : première image\nμ = image, σ² = 36
+Apprentissage --> Surveillance : images_apprentissage(p) atteint
+Surveillance --> Reinit : fraction changée > 40 %\n(FRACTION_MAX, EF-08)
+Reinit --> Apprentissage
+Surveillance --> NonInitialise : reinitialiser()\nou nouvelle résolution de traitement\nou taille d'image différente
+Apprentissage --> NonInitialise : reinitialiser()
+@enduml

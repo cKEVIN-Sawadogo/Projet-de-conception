@@ -1,0 +1,42 @@
+@startuml sequence_demarrage_arret
+!include style.iuml
+hide footbox
+skinparam sequenceMessageAlign center
+' Démarrage et arrêt de la surveillance (Orchestrateur) sans bloquer le fil Tkinter.
+
+actor "Opérateur" as op
+participant "EcranControle" as ecran
+participant "Orchestrateur" as orch
+participant "FilAcquisition" as fil
+participant "Processus CALCUL\n(boucle_calcul)" as calc
+participant "ServiceAlertes" as service
+
+== Démarrage ==
+op -> ecran : Démarrer
+ecran -> orch : demarrer()
+orch -> orch : configurer_journal_technique (une fois)\nJournalEvenements (une fois)
+orch -> service : start() (une fois)
+orch -> orch : DetecteurEvenements, creer_source
+orch -> calc : Process(target=boucle_calcul).start()
+orch -> fil : start()
+note over calc : choisir_moteur : GPU, sinon CPU\n(repli journalisé)
+loop toutes les 100 ms (root.after)
+  ecran -> orch : cycle()
+  ecran -> orch : etat()
+end
+
+== Arrêt ==
+op -> ecran : Arrêter
+ecran -> orch : arreter()
+orch -> fil : arret.set()
+orch ->> calc : CommandeArret (file_calcul)
+note over orch : revient aussitôt ;\nfin suivie par cycle()
+calc ->> orch : AccuseArret (file_resultats)
+loop cycle() : _suivre_arret()
+  alt processus terminé
+    orch -> orch : fin de la période de surveillance
+  else délai de 5 s dépassé (DELAI_ARRET_S)
+    orch -> calc : terminate()
+  end
+end
+@enduml

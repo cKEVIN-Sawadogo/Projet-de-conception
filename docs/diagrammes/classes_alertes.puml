@@ -1,0 +1,94 @@
+@startuml classes_alertes
+!include style.iuml
+skinparam classAttributeIconSize 0
+skinparam ranksep 40
+skinparam nodesep 40
+hide empty members
+' Diagramme généré depuis le code par generer_classes.py : noms et signatures exacts.
+' + public, - privé ; <<Protocol>> interface structurelle (typing.Protocol).
+left to right direction
+class Notificateur <<Protocol>> {
+  +canal : str
+  +envoyer(evenement: Evenement)
+  +envoyer_test()
+}
+
+class ErreurEnvoi <<exception>> {
+}
+
+class NotificateurCourriel {
+  +canal {static}
+  +destinataires : tuple[str, ...]
+  +nom_camera : str
+  -_secrets : Secrets
+  +serveur : str
+  +port : int
+  -_ouvrir_connexion : Callable[[str, int, float], Any]
+  +delai_s : float
+  +NotificateurCourriel(destinataires, nom_camera, secrets, serveur, … (3 paramètres injectés)) <<create>>
+  +envoyer(evenement: Evenement)
+  +envoyer_test()
+  -_preparer(objet: str, corps: str) : EmailMessage
+  -_transmettre(message: EmailMessage)
+}
+
+class NotificateurSMS {
+  +canal {static}
+  +destinataires : tuple[str, ...]
+  +nom_camera : str
+  -_secrets : Secrets
+  -_creer_client : Callable[[str, str], Any]
+  -_atteints : tuple[int, set[str]] | None
+  +NotificateurSMS(destinataires, nom_camera, secrets, creer_client) <<create>>
+  +envoyer(evenement: Evenement)
+  +envoyer_test()
+  -_transmettre(texte: str, atteints: set[str])
+}
+
+class ServiceAlertes <<Thread>> {
+  +notificateurs : list[Notificateur]
+  +file_alertes : queue.Queue
+  +file_retours : queue.Queue
+  -_attendre : Callable[[float], None]
+  +pause_s : float
+  +ServiceAlertes(notificateurs, file_retours, attendre, pause_s) <<create>>
+  +soumettre(evenement: Evenement)
+  +tester()
+  +arreter()
+  +run()
+  -_envoyer(notificateur: Notificateur, demande: Any) : ResultatEnvoi
+}
+
+class "alertes" as mod_alertes <<module>> {
+  +ESSAIS_MAX {static}
+  +LONGUEUR_SMS_MAX {static}
+  +formater_date(horodatage: datetime) : str
+  +objet_courriel(nom_camera: str, horodatage: datetime) : str
+  +corps_courriel(nom_camera, horodatage, nb_zones, image_jointe) : str
+  +en_gsm7(texte: str) : str
+  +texte_sms(nom_camera: str, horodatage: datetime, nb_zones: int) : str
+  +texte_sms_test(nom_camera: str) : str
+  +objet_test(nom_camera: str) : str
+  +corps_test(nom_camera: str) : str
+  +ouvrir_smtp(serveur: str, port: int, delai_s: float) : smtplib.SMTP
+  +creer_client_twilio(sid: str, jeton: str) : Any
+  +masquer_numero(numero: str) : str
+}
+
+class Evenement <<dataclass>> <<autre composant>>
+
+class ResultatEnvoi <<dataclass>> <<autre composant>>
+
+class Secrets <<dataclass>> <<autre composant>>
+
+NotificateurCourriel ..|> Notificateur
+NotificateurSMS ..|> Notificateur
+ServiceAlertes o-- "1..2" Notificateur
+ServiceAlertes ..> ResultatEnvoi : <<create>>
+Notificateur ..> Evenement
+NotificateurCourriel --> Secrets
+NotificateurSMS --> Secrets
+Notificateur ..> ErreurEnvoi : lève
+NotificateurCourriel ..> mod_alertes : objet_courriel, corps_courriel, ouvrir_smtp
+NotificateurSMS ..> mod_alertes : texte_sms, creer_client_twilio
+@enduml

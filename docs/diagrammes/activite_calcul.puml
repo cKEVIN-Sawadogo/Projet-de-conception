@@ -1,0 +1,39 @@
+@startuml activite_calcul
+!include style.iuml
+skinparam activityBackgroundColor #FFFFFF
+skinparam activityBorderColor #404040
+skinparam swimlaneBorderColor #404040
+' Chaîne de traitement d'une TrameImage dans le processus CALCUL.
+' Toutes les étapes par pixel sont en entiers : masques GPU et CPU identiques (EF-19).
+
+|Moteur (MoteurCalculGPU ou MoteurCalculCPU)|
+start
+:Gris : (77 R + 150 G + 29 B + 128) >> 8;
+:Réduction à la résolution de traitement\n(moyenne par blocs, ou pixel le plus proche);
+:Flou gaussien σ = 1,5\n(noyau entier de 11 coefficients, somme 1 024);
+if (Modèle prêt ?) then (non)
+  :Initialiser μ et σ²;
+  :Masque vide;
+  stop
+endif
+:d = I x 256 - μ ;\npixel changé si d² > seuil²\n(k = 2,5, borné entre 15 et 40 ; mode simple : 25);
+:Retirer les zones exclues ;\nfraction = pixels changés ÷ pixels surveillés;
+if (Apprentissage ?) then (oui)
+  :Mise à jour de tout le modèle;
+  :Masque vide;
+  stop
+elseif (fraction > 40 % ?) then (oui)
+  :Réinitialiser le modèle\n(journal technique, EF-08);
+  :modele_reinitialise vrai;
+  stop
+else (non)
+  :Ouverture 3 x 3 puis fermeture 5 x 5;
+  :Mise à jour de μ et σ²\n(α calmes, α ÷ 10 en mouvement);
+endif
+|AnalyseurImages (CPU)|
+:Étiquetage scipy.ndimage.label (connexité 8);
+:Garder les zones d'aire ≥ aire_minimale\n(ramenée à la résolution de traitement);
+:Coordonnées et aires ramenées à l'image ;\ntri par aire décroissante;
+:ResultatDetection (zones, fraction, moteur, duree_ms);
+stop
+@enduml

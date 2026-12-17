@@ -1,0 +1,70 @@
+@startuml classes_configuration
+!include style.iuml
+skinparam classAttributeIconSize 0
+skinparam ranksep 40
+skinparam nodesep 40
+hide empty members
+' Diagramme généré depuis le code par generer_classes.py : noms et signatures exacts.
+' + public, - privé ; <<Protocol>> interface structurelle (typing.Protocol).
+class ParametresDetection <<dataclass>> {
+  +cadence : float
+  +mode : Literal['gaussienne', 'simple']
+  +seuil_fixe : int
+  +aire_minimale : int
+  +zones_exclues : tuple[Rectangle, ...]
+  +resolution_traitement : tuple[int, int]
+  +tau_s : float
+}
+
+class Configuration <<dataclass>> {
+  +source : Literal['http', 'fichiers']
+  +dossier_sequence : str
+  +adresse_camera : str
+  +nom_camera : str
+  +detection : ParametresDetection
+  +n_images : int
+  +preference_moteur : Literal['gpu', 'cpu']
+  +destinataires_courriel : tuple[str, ...]
+  +destinataires_sms : tuple[str, ...]
+  +sms_actif : bool
+  +refroidissement_s : float
+  +conservation_jours : int
+  +serveur_smtp : str
+  +port_smtp : int
+}
+
+class ErreurChamp <<dataclass>> {
+  +champ : str
+  +message : str
+}
+
+class Secrets <<dataclass>> {
+  +utilisateur_camera : str
+  +mot_de_passe_camera : str
+  +utilisateur_smtp : str
+  +mot_de_passe_smtp : str
+  +twilio_sid : str
+  +twilio_jeton : str
+  +twilio_numero : str
+}
+
+class "configuration" as mod_configuration <<module>> {
+  +TAILLE_IMAGE {static}
+  +PORTS_SMTP {static}
+  +TABLES {static}
+  +vers_dict(configuration: Configuration) : dict[str, dict[str, Any]]
+  +depuis_dict(donnees: dict[str, dict[str, Any]]) : Configuration
+  +charger_configuration(chemin: Path) : Configuration
+  +valider(donnees: dict[str, Any], exiger_destinataire: bool) : list[ErreurChamp]
+  +enregistrer_configuration(configuration: Configuration, chemin: Path)
+  +charger_secrets(chemin_env: Path) : Secrets
+}
+
+class MiseAJourConfig <<dataclass>> <<autre composant>>
+
+Configuration *-- ParametresDetection
+mod_configuration ..> Configuration : charger_configuration, depuis_dict
+mod_configuration ..> ErreurChamp : valider
+mod_configuration ..> Secrets : charger_secrets
+MiseAJourConfig *-- Configuration
+@enduml

@@ -1,0 +1,123 @@
+@startuml classes_calcul
+!include style.iuml
+skinparam classAttributeIconSize 0
+skinparam ranksep 40
+skinparam nodesep 40
+hide empty members
+' Diagramme généré depuis le code par generer_classes.py : noms et signatures exacts.
+' + public, - privé ; <<Protocol>> interface structurelle (typing.Protocol).
+class MoteurCalcul <<Protocol>> {
+  +nom : str
+  +calculer_masque(image: np.ndarray) : tuple[np.ndarray, float, bool]
+  +appliquer_parametres(p: ParametresDetection)
+  +reinitialiser()
+}
+
+class "moteur" as mod_moteur <<module>> {
+  +choisir_moteur(preference: str) : MoteurCalcul
+}
+
+class MoteurCalculCPU {
+  +nom {static}
+  -_p : ParametresDetection
+  -_mu : np.ndarray | None
+  -_var : np.ndarray | None
+  -_vues : int
+  -_forme_image : tuple[int, int] | None
+  -_exclusion : np.ndarray | None
+  +MoteurCalculCPU(parametres: ParametresDetection | None) <<create>>
+  +appliquer_parametres(p: ParametresDetection)
+  +reinitialiser()
+  +calculer_masque(image: np.ndarray) : tuple[np.ndarray, float, bool]
+  +pretraiter(image: np.ndarray) : np.ndarray
+  -_initialiser(reduite: np.ndarray, forme_image: tuple[int, int])
+  -_seuil_carre() : np.ndarray | int
+  -_en_apprentissage() : bool
+  -_mettre_a_jour(d: np.ndarray, masque: np.ndarray, apprentissage: bool)
+}
+
+class "moteur_cpu" as mod_moteur_cpu <<module>> {
+  +K_SIGMA {static}
+  +COEF_SEUIL {static}
+  +SEUIL_MIN {static}
+  +SEUIL_MAX {static}
+  +NOYAU_FLOU {static}
+  +FRACTION_MAX {static}
+  +gris(image: np.ndarray) : np.ndarray
+  +taille_traitement(forme_image, resolution) : tuple[int, int]
+  +reduire(image_grise: np.ndarray, hauteur: int, largeur: int) : np.ndarray
+  +flouter(image: np.ndarray) : np.ndarray
+  +eroder(masque: np.ndarray, cote: int) : np.ndarray
+  +dilater(masque: np.ndarray, cote: int) : np.ndarray
+  +nettoyer(masque: np.ndarray) : np.ndarray
+  +masque_exclusion(zones, forme_image, forme_traitement) : np.ndarray
+  +alpha(p: ParametresDetection) : float
+  +images_apprentissage(p: ParametresDetection) : int
+  +taux_q16(alpha: float) : int
+}
+
+class MoteurCalculGPU {
+  +nom {static}
+  -_cl
+  +description
+  -_ctx : Context
+  -_file : CommandQueue
+  -_k : dict
+  -_p : ParametresDetection
+  -_forme : tuple[int, int] | None
+  -_forme_image : tuple[int, int] | None
+  -_modele_pret : bool
+  -_vues : int
+  -_exclusion_a_jour : bool
+  -_surveilles : int
+  -_tampons : dict[str, object]
+  +MoteurCalculGPU(parametres: ParametresDetection | None, appareils: str) <<create>>
+  +appliquer_parametres(p: ParametresDetection)
+  +reinitialiser()
+  +calculer_masque(image: np.ndarray) : tuple[np.ndarray, float, bool]
+  +fermer()
+  +pretraiter(image: np.ndarray) : np.ndarray
+  +nettoyer(masque: np.ndarray) : np.ndarray
+  -_pretraiter(image: np.ndarray) : tuple[int, int]
+  -_nettoyer_tampon(entree: str, sortie: str)
+  -_comparer() : float
+  -_mettre_a_jour(tout_calme: bool)
+}
+
+class "moteur_gpu" as mod_moteur_gpu <<module>> {
+  +NOYAUX {static}
+}
+
+class AnalyseurImages {
+  +moteur : MoteurCalcul
+  +parametres : ParametresDetection
+  +AnalyseurImages(moteur: MoteurCalcul, parametres: ParametresDetection) <<create>>
+  +appliquer_parametres(parametres: ParametresDetection)
+  +analyser(trame: TrameImage) : ResultatDetection
+  -_repli_cpu()
+}
+
+class "analyseur" as mod_analyseur <<module>> {
+  +zones_du_masque(masque, forme_image, aire_minimale) : tuple[Zone, ...]
+}
+
+class "processus" as mod_processus <<module>> {
+  +boucle_calcul(file_entree, file_sortie, file_journal, configuration)
+}
+
+class ParametresDetection <<dataclass>> <<autre composant>>
+
+class ResultatDetection <<dataclass>> <<autre composant>>
+
+MoteurCalculCPU ..|> MoteurCalcul
+MoteurCalculGPU ..|> MoteurCalcul
+AnalyseurImages o-- MoteurCalcul
+AnalyseurImages ..> ResultatDetection : <<create>>
+MoteurCalculGPU ..> mod_moteur_cpu : constantes et masque_exclusion
+mod_moteur ..> MoteurCalculGPU : <<create>> si GPU
+mod_moteur ..> MoteurCalculCPU : <<create>> sinon
+mod_processus ..> AnalyseurImages : <<create>>
+mod_processus ..> mod_moteur : choisir_moteur
+MoteurCalcul ..> ParametresDetection
+AnalyseurImages ..> mod_analyseur : zones_du_masque
+@enduml

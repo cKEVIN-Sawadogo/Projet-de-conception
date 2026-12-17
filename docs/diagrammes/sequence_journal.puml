@@ -1,0 +1,34 @@
+@startuml sequence_journal
+!include style.iuml
+hide footbox
+skinparam sequenceMessageAlign center
+' Enregistrement d'un événement envoyé (JournalEvenements.enregistrer) et pannes prévues (2.10).
+
+participant "Orchestrateur" as orch
+participant "JournalEvenements" as j
+participant "Pillow" as pil
+database "alertes/" as dossier
+database "evenements.sqlite3" as base
+
+orch -> j : enregistrer(image, zones, horodatage)
+j -> pil : annoter(image, zones)\n(copie, rectangles rouges)
+alt écriture possible
+  j -> dossier : alerte_AAAAMMJJ_HHMMSS_us.jpg
+else disque plein, droits
+  note over j : chemin None :\nalerte sans pièce jointe
+end
+alt base accessible
+  j -> base : INSERT evenements\n(statuts « en cours », « »)
+  base --> j : id (AUTOINCREMENT)
+else base inaccessible
+  note over j : identifiant provisoire négatif\n(-1, -2, …)
+end
+j --> orch : identifiant, chemin
+... plus tard, à chaque ResultatEnvoi ...
+orch -> j : enregistrer_envoi(resultat)
+j -> base : UPDATE statut_courriel ou statut_sms\n« envoyé » ou « échec (raison) »
+... au démarrage puis toutes les heures ...
+orch -> j : purger(maintenant)
+j -> dossier : supprimer les images de plus de 7 jours
+j -> base : DELETE des lignes de plus de 7 jours
+@enduml

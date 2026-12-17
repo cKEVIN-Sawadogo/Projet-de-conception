@@ -1,0 +1,80 @@
+@startuml classes_ensemble
+!include style.iuml
+skinparam ranksep 40
+skinparam nodesep 30
+hide members
+hide circle
+left to right direction
+' Vue d'ensemble des paquets et des classes ; dépendances entre composants (sans détail).
+
+package "videosurveillance" {
+  package "interface" as P_int {
+    class EcranControle
+    class EcranConfiguration
+    class TraceurZones
+    class "formulaire" as f_formulaire <<module>>
+    class "textes" as f_textes <<module>>
+  }
+  package "orchestrateur" as P_orch {
+    class Orchestrateur
+    class EtatSysteme
+  }
+  package "acquisition" as P_acq {
+    class SourceImages <<Protocol>>
+    class SourceImagesHTTP
+    class SourceImagesFichiers
+    class FilAcquisition
+  }
+  package "calcul" as P_calc {
+    class MoteurCalcul <<Protocol>>
+    class MoteurCalculCPU
+    class MoteurCalculGPU
+    class AnalyseurImages
+    class "processus" as f_processus <<module>>
+  }
+  package "detection" as P_det {
+    class DetecteurEvenements
+  }
+  package "alertes" as P_al {
+    class Notificateur <<Protocol>>
+    class NotificateurCourriel
+    class NotificateurSMS
+    class ServiceAlertes
+  }
+  package "configuration" as P_conf {
+    class Configuration
+    class ParametresDetection
+    class Secrets
+  }
+  package "journal" as P_jour {
+    class JournalEvenements
+    class LigneJournal
+  }
+  package "messages" as P_msg {
+    class TrameImage
+    class ResultatDetection
+    class Evenement
+  }
+}
+package "outils (hors produit)" as P_out {
+  class "mesures_dep" as o1 <<module>>
+  class "banc_performance" as o2 <<module>>
+  class "valider_detection" as o3 <<module>>
+}
+
+P_int ..> P_orch
+P_orch ..> P_acq
+P_orch ..> P_calc
+P_orch ..> P_det
+P_orch ..> P_al
+P_orch ..> P_jour
+P_orch ..> P_conf
+P_acq ..> P_msg
+P_calc ..> P_msg
+P_det ..> P_msg
+P_al ..> P_msg
+P_jour ..> P_msg
+P_calc ..> P_conf
+P_out ..> P_calc
+P_out ..> P_acq
+@enduml

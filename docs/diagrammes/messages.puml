@@ -1,0 +1,74 @@
+@startuml messages
+!include style.iuml
+hide empty methods
+skinparam classAttributeIconSize 0
+skinparam ranksep 35
+skinparam nodesep 30
+
+' Messages échangés entre les composants (videosurveillance/messages.py) :
+' dataclasses figées (frozen=True), sérialisables pour multiprocessing.
+
+class Zone <<dataclass>> {
+  x : int
+  y : int
+  largeur : int
+  hauteur : int
+  aire : int
+}
+class TrameImage <<dataclass>> {
+  numero : int
+  horodatage : datetime
+  image : np.ndarray
+}
+class EtatAcquisition <<dataclass>> {
+  etat : EtatCamera
+}
+class ResultatDetection <<dataclass>> {
+  numero : int
+  zones : tuple[Zone, ...]
+  fraction_changee : float
+  modele_reinitialise : bool
+  moteur : str
+  duree_ms : float
+}
+class DecisionEvenement <<dataclass>> {
+  confirme : bool
+  envoyer : bool
+}
+class Evenement <<dataclass>> {
+  identifiant : int
+  horodatage : datetime
+  zones : tuple[Zone, ...]
+  chemin_image : Path | None
+}
+class ResultatEnvoi <<dataclass>> {
+  identifiant_evenement : int
+  canal : Canal
+  succes : bool
+  raison : str
+  essais : int
+}
+class MiseAJourConfig <<dataclass>> {
+  configuration : Configuration
+}
+class CommandeArret <<dataclass>>
+class AccuseArret <<dataclass>>
+
+note as types
+  EtatCamera = « en_ligne » | « hors_ligne » | « figee »
+  Canal = « courriel » | « SMS »
+  IDENTIFIANT_TEST = 0 (envoi de test)
+end note
+
+ResultatDetection *-down- "0..*" Zone
+Evenement *-down- "0..*" Zone
+
+TrameImage -[hidden]right- EtatAcquisition
+EtatAcquisition -[hidden]right- ResultatDetection
+ResultatDetection -[hidden]right- Evenement
+Evenement -[hidden]right- DecisionEvenement
+DecisionEvenement -[hidden]down- ResultatEnvoi
+ResultatEnvoi -[hidden]down- MiseAJourConfig
+MiseAJourConfig -[hidden]right- CommandeArret
+CommandeArret -[hidden]right- AccuseArret
+@enduml

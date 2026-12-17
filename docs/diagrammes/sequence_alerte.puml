@@ -1,0 +1,37 @@
+@startuml sequence_alerte
+!include style.iuml
+hide footbox
+skinparam sequenceMessageAlign center
+' Envoi d'une alerte : ServiceAlertes dans le fil d'alertes, au plus 3 essais par canal (EF-12).
+
+participant "Orchestrateur\n(fil Tkinter)" as orch
+participant "JournalEvenements" as journal
+queue "file_alertes" as qa
+participant "ServiceAlertes\n(fil d'alertes)" as service
+participant "NotificateurCourriel" as courriel
+participant "NotificateurSMS" as sms
+queue "file_retours" as qr
+
+orch -> journal : enregistrer(image, zones, horodatage)
+journal --> orch : identifiant, chemin_image
+orch -> service : soumettre(Evenement)
+service ->> qa : Evenement
+qa ->> service : get()
+loop pour chaque Notificateur (courriel, puis SMS s'il est activé)
+  loop essai = 1 à ESSAIS_MAX (3)
+    service -> courriel : envoyer(evenement)
+    alt succès
+      service ->> qr : ResultatEnvoi(succes vrai, essais)
+    else exception
+      service -> service : attendre pause_s (2 s)
+    end
+  end
+  opt 3 essais échoués
+    service ->> qr : ResultatEnvoi(succes faux, raison, 3)
+  end
+end
+note over sms : même boucle pour le SMS (Twilio)
+qr ->> orch : cycle() : _lire_retours()
+orch -> journal : enregistrer_envoi(resultat)
+note over orch : statut affiché ;\néchec : message dans la barre d'état
+@enduml

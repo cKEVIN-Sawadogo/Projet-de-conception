@@ -1,0 +1,28 @@
+@startuml etats_acquisition
+!include style.iuml
+hide empty description
+skinparam stateBackgroundColor #FFFFFF
+skinparam stateBorderColor #404040
+' États de la caméra vus par FilAcquisition (videosurveillance/acquisition.py).
+' Chaque changement d'état dépose un EtatAcquisition dans file_trames.
+
+[*] --> Attente : start()
+state "Attente de la première image" as Attente
+state "en_ligne" as EnLigne : image différente de la précédente :\nTrameImage déposée dans file_trames
+state "figee" as Figee : image identique à la précédente :\naucune TrameImage déposée
+state "Échec isolé" as Echec : 1 ou 2 échecs consécutifs :\nréessai à la cadence
+state "hors_ligne" as HorsLigne : réessai après 1, 2, 4, 8, 16 puis 30 s\n(DELAIS_REPRISE_S)
+
+Attente --> EnLigne : lire() réussit
+EnLigne --> Figee : image identique
+Figee --> EnLigne : image différente
+EnLigne --> Echec : ErreurAcquisition
+Figee --> Echec : ErreurAcquisition
+Attente --> Echec : ErreurAcquisition
+Echec --> EnLigne : lire() réussit
+Echec --> HorsLigne : 3e échec consécutif\n(ECHECS_AVANT_HORS_LIGNE)
+HorsLigne --> HorsLigne : nouvel échec
+HorsLigne --> EnLigne : lire() réussit
+EnLigne --> [*] : arret.set()
+HorsLigne --> [*] : arret.set()
+@enduml

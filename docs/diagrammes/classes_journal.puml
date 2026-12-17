@@ -1,0 +1,65 @@
+@startuml classes_journal
+!include style.iuml
+skinparam classAttributeIconSize 0
+skinparam ranksep 40
+skinparam nodesep 40
+hide empty members
+' Diagramme généré depuis le code par generer_classes.py : noms et signatures exacts.
+' + public, - privé ; <<Protocol>> interface structurelle (typing.Protocol).
+class LigneJournal <<dataclass>> {
+  +identifiant : int
+  +horodatage : datetime
+  +nb_zones : int
+  +statut_courriel : str
+  +statut_sms : str
+}
+
+class JournalEvenements {
+  +chemin_base : Path
+  +dossier_images : Path
+  +conservation_jours : int
+  -_provisoire : int
+  +JournalEvenements(chemin_base: Path, dossier_images: Path, conservation_jours: int) <<create>>
+  -_connexion() : sqlite3.Connection
+  +enregistrer(image, zones, horodatage) : tuple[int, Path | None]
+  -_ecrire_image(image, zones, horodatage) : Path | None
+  +enregistrer_envoi(resultat: ResultatEnvoi)
+  +derniers(n: int) : list[LigneJournal]
+  +purger(maintenant: datetime) : int
+  -_purger_images_orphelines(limite: datetime)
+}
+
+class _EcouteurJournal {
+  -_gestionnaire_file
+  -_journal_racine
+  -_fichier
+  +_EcouteurJournal(file_journal, gestionnaire_fichier, gestionnaire_file, journal_racine) <<create>>
+  +stop()
+}
+
+class "journal" as mod_journal <<module>> {
+  +CHEMIN_JOURNAL_TECHNIQUE {static}
+  +TAILLE_JOURNAL_OCTETS {static}
+  +SAUVEGARDES_JOURNAL {static}
+  +QUALITE_JPEG {static}
+  +annoter(image: np.ndarray, zones: tuple[Zone, ...]) : Image.Image
+  +statut_envoi(resultat: ResultatEnvoi) : str
+  +configurer_journal_technique(file_journal, chemin) : logging.handlers.QueueListener
+}
+
+class Zone <<dataclass>> <<autre composant>>
+
+class ResultatEnvoi <<dataclass>> <<autre composant>>
+
+class QueueListener <<logging.handlers>>
+
+class RotatingFileHandler <<logging.handlers>>
+
+JournalEvenements ..> LigneJournal : <<create>>
+JournalEvenements ..> Zone
+JournalEvenements ..> ResultatEnvoi : enregistrer_envoi
+JournalEvenements ..> mod_journal : annoter, statut_envoi
+_EcouteurJournal -up-|> QueueListener
+_EcouteurJournal *-- RotatingFileHandler
+mod_journal ..> _EcouteurJournal : <<create>> configurer_journal_technique
+@enduml

@@ -8,7 +8,7 @@ skinparam nodesep 35
 ' Flèche pleine : message passé par une file, ou protocole vers un nœud ;
 ' trait pointillé : lecture ou écriture de fichiers.
 
-node "Caméra IP du labo\n<size:10>Hikvision, 192.168.1.64</size>" <<réseau local du labo>> as cam
+node "Caméra IP du labo\n<size:10>Hikvision, 192.168.1.64, 2048 x 1536</size>" <<Wi-Fi interne du labo, sans Internet>> as cam
 
 node "Poste Windows" as poste {
   node "Processus principal" <<processus>> as pp {
@@ -32,17 +32,17 @@ node "Poste Windows" as poste {
   rectangle "Fichiers locaux" as fichiers {
     artifact "config.toml" as cfg
     artifact ".env" as env
-    database "base SQLite" as db
+    database "evenements.sqlite3" as db
     folder "alertes/" as dossier
   }
-  artifact "journal technique" as jt
+  artifact "logs/videosurveillance.log" as jt
 }
 
 node "Serveur SMTP de Gmail\n<size:10>TLS (port 465) ou STARTTLS (port 587)</size>" as gmail
 node "API de Twilio" as twilio
 
 ' Dans le processus principal (queue.Queue)
-filacq -up-> cam : HTTP
+filacq -up-> cam : "HTTP Digest\n(carte Wi-Fi 1)"
 filacq -down-> qtrames
 qtrames -down-> filtk
 filtk -down-> qalertes
@@ -60,8 +60,8 @@ qjournal -up-> ql
 
 ' Matériel et réseau
 calc -down-> gpu : OpenCL
-filal -down-> gmail : SMTP
-filal -down-> twilio : HTTPS
+filal -down-> gmail : "SMTP\n(accès Internet)"
+filal -down-> twilio : "HTTPS\n(accès Internet)"
 
 ' Fichiers : le fil Tkinter lit et écrit config.toml, .env, la base et alertes/ ;
 ' le QueueListener écrit le journal technique.
